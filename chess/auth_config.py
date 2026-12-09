@@ -21,7 +21,7 @@ class AuthConfig:
 
     @classmethod
     def from_env(cls) -> "AuthConfig | None":
-        """Read AUTH0_DOMAIN, MCP_RESOURCE_URL and REQUIRED_SCOPES. Without AUTH0_DOMAIN, auth stays off."""
+        """Read AUTH0_DOMAIN, MCP_RESOURCE_URL and REQUIRED_SCOPES. With neither of the first two set, auth stays off."""
         domain = os.environ.get("AUTH0_DOMAIN", "").strip()
         resource_url = os.environ.get("MCP_RESOURCE_URL", "").strip()
         if not domain and not resource_url:
