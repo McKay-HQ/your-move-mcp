@@ -2,3 +2,5 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .coverage
+# Built from web/ by docker compose build.
+ui/board.html

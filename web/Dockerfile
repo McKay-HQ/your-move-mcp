@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim
+FROM node:22-bookworm-slim AS dev
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates git \
@@ -9,3 +9,15 @@ WORKDIR /workspaces/chess-arena-mcp/web
 
 RUN install -d -o node -g node node_modules \
     && install -d -m 0700 -o node -g node /home/node/.codex
+
+FROM node:22-bookworm-slim AS build
+
+WORKDIR /web
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+# The board is one self-contained HTML file, the only output other components use.
+FROM scratch AS board
+COPY --from=build /web/dist/index.html /board.html

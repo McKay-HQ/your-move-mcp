@@ -1,0 +1,32 @@
+name: chess-arena-mcp
+
+services:
+  # Builds the board into one HTML file for the chess image. Nothing to run.
+  board:
+    build:
+      context: ./web
+      target: board
+    scale: 0
+
+  chess:
+    image: chess-arena-mcp
+    build:
+      context: ./chess
+      target: runtime
+      additional_contexts:
+        board: service:board
+    command: ["python", "mcp_server.py", "--transport", "streamable-http", "--host", "0.0.0.0"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - path: .env
+        required: false
+
+  # Run with: docker compose run --rm test
+  test:
+    build:
+      context: ./chess
+      target: test
+      additional_contexts:
+        board: service:board
+    profiles: ["test"]

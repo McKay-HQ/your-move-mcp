@@ -2,7 +2,8 @@
   "name": "Chess Arena Web",
   "build": {
     "dockerfile": "../Dockerfile",
-    "context": ".."
+    "context": "..",
+    "target": "dev"
   },
   "overrideCommand": true,
   "remoteUser": "node",

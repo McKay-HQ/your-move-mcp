@@ -10,4 +10,4 @@ __pycache__
 .devcontainer
 .gitignore
 MILESTONE_1.md
-test_*.py
+ui/board.html

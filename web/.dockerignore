@@ -1,0 +1,6 @@
+.git
+.codex
+.devcontainer
+.gitignore
+node_modules
+dist

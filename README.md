@@ -2,12 +2,24 @@
 
 Chess Arena MCP exposes standard chess games to MCP-compatible clients. The server uses `python-chess` for move validation and keeps games in memory for the lifetime of the server process.
 
-## Connect an MCP client over stdio
+## Build and run
 
-From the repository root, build the image.
+Install Docker with Compose. From the repository root, run:
 
 ```sh
-docker build --target runtime -t chess-arena-mcp chess
+docker compose up --build
+```
+
+Compose builds the board from `web/` into the `chess-arena-mcp` image and starts the server over Streamable HTTP at `http://127.0.0.1:8000/mcp`. Stop it with Ctrl+C. Games are kept in memory, so stopping or recreating the container clears them.
+
+To set a public hostname or turn on Auth0 sign-in, copy `.env.example` to `.env` and fill in the values. Compose reads `.env` on the next `docker compose up`. Without it, the server runs locally with no sign-in.
+
+## Connect an MCP client over stdio
+
+A stdio host starts its own server container for each session, so it uses the image without `docker compose up`. From the repository root, build the image. Rebuild it after pulling changes.
+
+```sh
+docker compose build chess
 ```
 
 Register the following command in your MCP host. This example uses the `mcpServers` JSON format. Use the equivalent stdio command and arguments if your host uses a different format.
@@ -24,31 +36,6 @@ Register the following command in your MCP host. This example uses the `mcpServe
 ```
 
 The host launches the server and exchanges MCP messages on its standard streams. Keep `-i` so Docker leaves stdin open.
-
-### Run without Docker
-
-Use Python 3.12 or later. From the repository root, create a virtual environment and install the dependencies.
-
-```sh
-python -m venv .venv
-. .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r chess/requirements.txt
-```
-
-Register the virtual environment's interpreter as the command and the server script as its argument. Use absolute paths. On Windows, the interpreter is `.venv\Scripts\python.exe`.
-
-```json
-{
-  "mcpServers": {
-    "chess-arena": {
-      "command": "/absolute/path/to/chess-arena-mcp/.venv/bin/python",
-      "args": ["/absolute/path/to/chess-arena-mcp/chess/mcp_server.py"]
-    }
-  }
-}
-```
-
-Run the tests from `chess/` with `python -B -m unittest discover -v`.
 
 ### Verify the tools
 
@@ -69,13 +56,11 @@ For live acceptance, ask a model in the MCP host to start a game, play Black, an
 
 ## Try a remote MCP connection with ngrok
 
-Install the ngrok agent on the Docker host, configure your account authtoken locally, and copy your assigned HTTPS domain from the ngrok dashboard. Build the Docker image from the repository root using the command above. Replace `YOUR_NGROK_DOMAIN` with the hostname alone.
+Install the ngrok agent on the Docker host, configure your account authtoken locally, and copy your assigned HTTPS domain from the ngrok dashboard. In `.env`, set `CHESS_MCP_PUBLIC_HOST` to that domain, the hostname alone, then start the server.
 
 ```sh
-docker run --rm -p 127.0.0.1:8000:8000 -e CHESS_MCP_PUBLIC_HOST=YOUR_NGROK_DOMAIN chess-arena-mcp python mcp_server.py --transport streamable-http --host 0.0.0.0
+docker compose up --build
 ```
-
-The server listens on port 8000 by default. To use another port, add `--port` and change the container port in `-p` to match.
 
 For a test client that can send an `Authorization: Basic` header, save this ngrok Traffic Policy outside the repository as `chess-ngrok.yml`. Replace the password with a unique secret. [ngrok Basic Auth policy](https://ngrok.com/docs/gateway/traffic-policy/actions/basic-auth)
 
@@ -132,11 +117,7 @@ Set up the Auth0 tenant once in the dashboard:
 3. Let hosts register. Under **Settings → Advanced**, turn on **Dynamic Client Registration**, and **Client ID Metadata Document Registration** with **Dynamic CIMD Registration** if offered. Make the login connection, such as Google, a domain-level connection so registered clients can use it. Or create an application yourself and enter its client ID in the host's connector dialog.
 4. On any application you create, add the allowed callback URLs `https://claude.ai/api/mcp/auth_callback` and `https://claude.com/api/mcp/auth_callback`, and the callback URL ChatGPT shows when you add the connector.
 
-Start the server with the settings. Keep them in an env file outside the repository if you prefer `--env-file`.
-
-```sh
-docker run --rm -p 127.0.0.1:8000:8000 -e CHESS_MCP_PUBLIC_HOST=YOUR_NGROK_DOMAIN -e AUTH0_DOMAIN=YOUR_TENANT.us.auth0.com -e MCP_RESOURCE_URL=https://YOUR_NGROK_DOMAIN/mcp chess-arena-mcp python mcp_server.py --transport streamable-http --host 0.0.0.0
-```
+Set them in `.env` next to `CHESS_MCP_PUBLIC_HOST`, then start the server with `docker compose up`. A new public URL, such as a cloud deployment's, needs its own Auth0 API whose identifier is the new `MCP_RESOURCE_URL`.
 
 Start ngrok without a traffic policy, as for claude.ai above. Before adding the connector, check the tunnel:
 
@@ -151,21 +132,23 @@ Signing in proves who is calling, but games are not yet tied to users. Anyone wh
 
 ## Run the tests
 
-Open `chess/` in VS Code and run **Dev Containers: Reopen in Container**. In the container terminal, run:
+From the repository root, run the chess server tests in a container built with the board:
 
 ```sh
-python -B -m unittest discover -v
+docker compose run --rm --build test
 ```
 
-To run the suite without the dev container, build the runtime image as shown above and mount `chess/` into it from the repository root. The image itself leaves out the test files.
+## Develop in the dev containers
+
+Open `chess/` or `web/` in VS Code and run **Dev Containers: Reopen in Container**. The `chess/` container mounts the repository, so the server tests need a built board at `chess/ui/board.html`, which Git ignores. Build it in the `web/` container, then copy it from the repository root:
 
 ```sh
-docker run --rm -v "$PWD/chess:/app:ro" chess-arena-mcp python -B -m unittest discover -v
+cp web/dist/index.html chess/ui/board.html
 ```
 
-## Build the board
+In the `chess/` container, run the tests with `python -B -m unittest discover -v`.
 
-The interactive board's source is in `web/`: React and TypeScript, built by Vite into one self-contained HTML file, as MCP Apps require. Open `web/` in VS Code and run **Dev Containers: Reopen in Container**. In the container terminal, run:
+The board's source is in `web/`: React and TypeScript, built by Vite into one self-contained HTML file, as MCP Apps require. In the `web/` container, run:
 
 ```sh
 npm install
@@ -173,12 +156,6 @@ npm test
 npm run build
 ```
 
-The build writes `web/dist/index.html`. To ship it, copy it into the chess server from the repository root, then rebuild the chess image.
-
-```sh
-cp web/dist/index.html chess/ui/board.html
-```
-
-The chess server serves `chess/ui/board.html` as is and does not depend on `web/`. The copied file is generated, so review changes in `web/src/`.
+`docker compose build` builds the board the same way and copies it into the chess image, so the chess server never depends on `web/` source. The server serves the board as is.
 
 See the [roadmap](ROADMAP.md) and [Milestone 1 checklist](chess/MILESTONE_1.md) for project status.
