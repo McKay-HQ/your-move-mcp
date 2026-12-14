@@ -1,9 +1,9 @@
 {
-  "name": "chess-arena-board",
+  "name": "your-move-board",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Interactive chess board for Chess Arena, built as a single-file MCP App view.",
+  "description": "Interactive chess board for Your Move, built as a single-file MCP App view.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

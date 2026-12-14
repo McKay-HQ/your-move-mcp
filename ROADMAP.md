@@ -1,4 +1,4 @@
-# Chess Arena MCP Roadmap
+# Your Move MCP Roadmap
 
 ## Project goal
 
@@ -46,13 +46,15 @@ Serve the board as an [MCP App](https://modelcontextprotocol.io/docs/extensions/
 
 Top priority. "Chess Arena" collides with [ChessArena](https://arxiv.org/abs/2509.24239), an ACL 2026 benchmark where LLMs play each other for a leaderboard, and "arena" is common among chess MCP servers. This project is a human-versus-model board, not a benchmark, and its name should say so.
 
-- [ ] Choose a name. Check it against GitHub, PyPI, and existing MCP servers.
+- [x] Choose a name: Your Move, with the repository slug `your-move-mcp`. It names the turn-taking loop the board is built around. The slug was free on GitHub, PyPI, and npm. An unrelated fitness MCP server, "Your Move Exercise Video API", shares the display name in MCP directories, so listings say chess.
 - [ ] Rename the project: the GitHub repository, the image and Compose project names, the `FastMCP` server name, the `ui://` board URI, AGENTS.md, README, ROADMAP, and `chess/MILESTONE_1.md`.
-- [ ] Rename `chess/` to `chess_server/` in the same pass, because a folder or package named `chess` hides python-chess's `chess` module (and `mcp` would hide the MCP SDK). Group its modules into packages, such as `game/`, `auth/`, and `board/`, with tests alongside, one class per file. Update the imports, the dev container, the Dockerfile, Compose, the board copy path, and the Claude Desktop config.
+- [ ] Rename `chess/` to `chess_server/` in the same pass, because a folder or package named `chess` hides python-chess's `chess` module (and `mcp` would hide the MCP SDK). Update the dev container, Compose, the board copy path, and the docs.
 
 ## Milestone 4 — Clean up the code and configuration
 
 An in-depth pass before deployment, so the code, configuration, and docs read as a finished project.
+
+- [ ] Group the server's modules into packages, such as `game/`, `auth/`, and `board/`, with tests alongside, one class per file. Update the imports, how the server starts, the Dockerfile, Compose, and the Claude Desktop config.
 
 - [ ] Make `docker compose up` the only local setup. With no `.env`, the server runs locally with no auth and no tunnel, ready for local clients: Claude Code over Streamable HTTP, or Claude Desktop with the board over stdio through `docker run -i`. Web hosts such as claude.ai and ChatGPT cannot reach localhost, so they use the deployed URL.
 - [ ] Make tunnels the user's choice. Rename `CHESS_MCP_PUBLIC_HOST` to a neutral name such as `PUBLIC_HOST`, remove ngrok examples from code and `.env.example`, and move the tunnel and Auth0 setup out of the README quickstart into optional docs. Keep dev defaults in code and production settings in the Azure deployment.

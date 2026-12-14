@@ -36,7 +36,7 @@ def transport_security() -> TransportSecuritySettings:
 auth_config = AuthConfig.from_env()
 token_verifier = Auth0TokenVerifier(auth_config) if auth_config else None
 mcp = FastMCP(
-    "Chess Arena",
+    "Your Move",
     json_response=True,
     stateless_http=True,
     transport_security=transport_security(),
@@ -51,7 +51,7 @@ if auth_config:
 game_service = GameService()
 BOARD_HTML = Path(__file__).parent / "ui" / "board.html"
 # Hosts such as claude.ai cache the view by URI, so a content hash in the URI makes them load a changed board.
-BOARD_URI = f"ui://chess-arena/board-{hashlib.sha256(BOARD_HTML.read_bytes()).hexdigest()[:8]}.html"
+BOARD_URI = f"ui://your-move/board-{hashlib.sha256(BOARD_HTML.read_bytes()).hexdigest()[:8]}.html"
 
 
 @mcp.tool()

@@ -78,7 +78,7 @@ class Game:
     def get_pgn(self) -> str:
         """Return the game as PGN, with its start date, result, and the reason it ended as a closing comment."""
         pgn = chess.pgn.Game.from_board(self._board)
-        pgn.headers["Event"] = "Chess Arena"
+        pgn.headers["Event"] = "Your Move"
         pgn.headers["Date"] = self._started.strftime("%Y.%m.%d")
         pgn.headers["Result"] = self.get_result()
         termination = self.get_termination()

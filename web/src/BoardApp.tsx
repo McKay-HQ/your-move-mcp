@@ -13,7 +13,7 @@ export function BoardApp() {
   const [shown, setShown] = useState<ToolResponse | null>(null);
   const [hostContext, setHostContext] = useState<McpUiHostContext>({});
   const { app, isConnected, error } = useApp({
-    appInfo: { name: "chess-arena-board", version: "0.1.0" },
+    appInfo: { name: "your-move-board", version: "0.1.0" },
     capabilities: {},
     onAppCreated: (created) => {
       created.ontoolresult = (result) => setShown((result.structuredContent as ToolResponse | undefined) ?? null);

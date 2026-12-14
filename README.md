@@ -1,6 +1,6 @@
-# Chess Arena MCP
+# Your Move MCP
 
-Chess Arena MCP exposes standard chess games to MCP-compatible clients. The server uses `python-chess` for move validation and keeps games in memory for the lifetime of the server process.
+Your Move MCP exposes standard chess games to MCP-compatible clients. The server uses `python-chess` for move validation and keeps games in memory for the lifetime of the server process.
 
 ## Build and run
 
@@ -10,7 +10,7 @@ Install Docker with Compose. From the repository root, run:
 docker compose up --build
 ```
 
-Compose builds the board from `web/` into the `chess-arena-mcp` image and starts the server over Streamable HTTP at `http://127.0.0.1:8000/mcp`. Stop it with Ctrl+C. Games are kept in memory, so stopping or recreating the container clears them.
+Compose builds the board from `web/` into the `your-move-mcp` image and starts the server over Streamable HTTP at `http://127.0.0.1:8000/mcp`. Stop it with Ctrl+C. Games are kept in memory, so stopping or recreating the container clears them.
 
 To set a public hostname or turn on Auth0 sign-in, copy `.env.example` to `.env` and fill in the values. Compose reads `.env` on the next `docker compose up`. Without it, the server runs locally with no sign-in.
 
@@ -27,9 +27,9 @@ Register the following command in your MCP host. This example uses the `mcpServe
 ```json
 {
   "mcpServers": {
-    "chess-arena": {
+    "your-move": {
       "command": "docker",
-      "args": ["run", "--rm", "-i", "--network", "none", "chess-arena-mcp"]
+      "args": ["run", "--rm", "-i", "--network", "none", "your-move-mcp"]
     }
   }
 }
@@ -106,7 +106,7 @@ With Auth0 settings, the server acts as an OAuth resource server. Hosts such as 
 
 | Variable | Value |
 | --- | --- |
-| `AUTH0_DOMAIN` | The tenant's hostname alone, such as `chess-arena.us.auth0.com`. |
+| `AUTH0_DOMAIN` | The tenant's hostname alone, such as `your-tenant.us.auth0.com`. |
 | `MCP_RESOURCE_URL` | The MCP URL exactly as you enter it in the host: `https://YOUR_NGROK_DOMAIN/mcp`. Use https, a lowercase host, and no port, trailing slash, or fragment. |
 | `REQUIRED_SCOPES` | Optional. Space-separated scopes every token must carry, such as `chess:play`. |
 

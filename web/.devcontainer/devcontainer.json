@@ -1,5 +1,5 @@
 {
-  "name": "Chess Arena Web",
+  "name": "Your Move Web",
   "build": {
     "dockerfile": "../Dockerfile",
     "context": "..",
@@ -7,11 +7,11 @@
   },
   "overrideCommand": true,
   "remoteUser": "node",
-  "workspaceMount": "source=${localWorkspaceFolder}/..,target=/workspaces/chess-arena-mcp,type=bind",
-  "workspaceFolder": "/workspaces/chess-arena-mcp/web",
+  "workspaceMount": "source=${localWorkspaceFolder}/..,target=/workspaces/your-move-mcp,type=bind",
+  "workspaceFolder": "/workspaces/your-move-mcp/web",
   "mounts": [
-    "source=chess-arena-web-node-modules,target=/workspaces/chess-arena-mcp/web/node_modules,type=volume",
-    "type=volume,source=chess-arena-web-codex,target=/home/node/.codex"
+    "source=your-move-web-node-modules,target=/workspaces/your-move-mcp/web/node_modules,type=volume",
+    "type=volume,source=your-move-web-codex,target=/home/node/.codex"
   ],
   "forwardPorts": [5173],
   "portsAttributes": {

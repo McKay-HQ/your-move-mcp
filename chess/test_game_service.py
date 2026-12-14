@@ -175,7 +175,7 @@ class GameServiceTests(unittest.TestCase):
         for uci in ("f2f3", "e7e5", "g2g4", "d8h4"):
             self.service.make_move(mated, uci)
         pgn = self.service.get_pgn(mated)["pgn"]
-        self.assertIn('[Event "Chess Arena"]', pgn)
+        self.assertIn('[Event "Your Move"]', pgn)
         self.assertIn('[Result "0-1"]', pgn)
         self.assertIn('[Termination "normal"]', pgn)
         self.assertTrue(pgn.endswith("1. f3 e5 2. g4 Qh4# { checkmate } 0-1"))

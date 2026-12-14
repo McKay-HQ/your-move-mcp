@@ -1,4 +1,4 @@
-# Chess Arena MCP — Milestone 1
+# Your Move MCP — Milestone 1
 
 ## Goal
 
@@ -56,7 +56,7 @@ See the [README](../README.md) for client setup and a reproducible tool sequence
 
 ## Resume after reopening the container
 
-Open the host `chess/` folder in VS Code and run **Dev Containers: Reopen in Container**. The configuration mounts the parent repository at `/workspaces/chess-arena-mcp` and opens its `chess/` subfolder. From the container terminal, `git rev-parse --show-toplevel` should return `/workspaces/chess-arena-mcp`.
+Open the host `chess/` folder in VS Code and run **Dev Containers: Reopen in Container**. The configuration mounts the parent repository at `/workspaces/your-move-mcp` and opens its `chess/` subfolder. From the container terminal, `git rev-parse --show-toplevel` should return `/workspaces/your-move-mcp`.
 
 - [x] Built the dev image and verified the configured mount in Docker. Git found the repository root from `chess/`, and all three game tests passed.
 - [x] Added the root README with dev container setup and the test command. All three game tests passed using the VS Code dev container image.

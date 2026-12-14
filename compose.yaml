@@ -1,4 +1,4 @@
-name: chess-arena-mcp
+name: your-move-mcp
 
 services:
   # Builds the board into one HTML file for the chess image. Nothing to run.
@@ -9,7 +9,7 @@ services:
     scale: 0
 
   chess:
-    image: chess-arena-mcp
+    image: your-move-mcp
     build:
       context: ./chess
       target: runtime
