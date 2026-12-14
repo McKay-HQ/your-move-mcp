@@ -8,6 +8,18 @@ services:
       target: board
     scale: 0
 
+  # Stores games, so every server process sees the same ones. Reachable only on the Compose network.
+  mongo:
+    image: mongo:8
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
   chess:
     image: your-move-mcp
     build:
@@ -21,6 +33,11 @@ services:
     env_file:
       - path: .env
         required: false
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/your_move
+    depends_on:
+      mongo:
+        condition: service_healthy
 
   # Run with: docker compose run --rm test
   test:
@@ -30,3 +47,11 @@ services:
       additional_contexts:
         board: service:board
     profiles: ["test"]
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/your_move_test
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+volumes:
+  mongo-data:
