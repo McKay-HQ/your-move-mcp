@@ -1,10 +1,29 @@
-"""Test game operations through the shared service."""
-
-import unittest
+"""Test game operations through the shared service, storing games in the real test database."""
 
 import chess
+from pymongo.collection import Collection
 
+from game import Game
 from game_service import GameService
+from mongo_game_repository import MongoGameRepository
+from test_mongo_support import MongoTestCase
+
+
+class RacingRepository(MongoGameRepository):
+    """Let another client play a move between this client's load and save, as a second server process could."""
+
+    def __init__(self, games: Collection, competing_move: str) -> None:
+        super().__init__(games)
+        self._competing_move: str | None = competing_move
+
+    def find_by_id(self, game_id: str) -> Game | None:
+        game = super().find_by_id(game_id)
+        if game is not None and self._competing_move is not None:
+            other_client = super().find_by_id(game_id)
+            other_client.make_move(self._competing_move)
+            self.save(other_client)
+            self._competing_move = None
+        return game
 
 
 def quiet_moves_without_repetition(count: int) -> list[str]:
@@ -32,9 +51,30 @@ def _position_after(board: chess.Board, move: chess.Move) -> str:
     return position
 
 
-class GameServiceTests(unittest.TestCase):
+class GameServiceTests(MongoTestCase):
     def setUp(self) -> None:
-        self.service = GameService()
+        super().setUp()
+        self.service = GameService(MongoGameRepository(self.games))
+
+    def test_services_sharing_the_database_play_the_same_game(self) -> None:
+        # Hosts such as Claude Desktop send the model's calls and the board's calls to separate server processes.
+        board_side = GameService(MongoGameRepository(self.games))
+        game_id = self.service.start_game()["game_id"]
+
+        board_side.make_move(game_id, "e2e4")
+        self.service.make_move(game_id, "e7e5")
+
+        self.assertEqual(board_side.get_game(game_id)["history"], ["e4", "e5"])
+
+    def test_move_from_an_outdated_position_is_rejected_with_the_current_one(self) -> None:
+        game_id = self.service.start_game()["game_id"]
+        racing = GameService(RacingRepository(self.games, competing_move="e2e4"))
+
+        state = racing.make_move(game_id, "d2d4")
+
+        self.assertEqual(state["error"]["code"], "stale_game")
+        self.assertEqual(state["history"], ["e4"])
+        self.assertEqual(self.service.get_game(game_id)["history"], ["e4"])
 
     def test_start_game_returns_distinct_and_independent_games(self) -> None:
         first = self.service.start_game()

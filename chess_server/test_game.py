@@ -16,6 +16,23 @@ class GameTests(unittest.TestCase):
             game = Game("test-game")
         self.assertIn('[Date "2026.12.08"]', game.get_pgn())
 
+    def test_record_rebuilds_the_same_game(self) -> None:
+        fen = "rnbqkbnr/pppp1ppp/8/8/4Pp2/8/PPPP2PP/RNBQKBNR w KQkq - 0 3"  # King's Gambit Accepted
+        with patch("game.date") as fake_date:
+            fake_date.today.return_value = date(2026, 12, 8)
+            game = Game("test-game", fen)
+        for uci in ("g1f3", "g7g5", "h2h4"):
+            game.make_move(uci)
+        game.resign("black")
+
+        rebuilt = Game.from_record(game.to_record())
+
+        self.assertEqual(rebuilt.to_record(), game.to_record())
+        self.assertEqual(rebuilt.get_fen(), game.get_fen())
+        self.assertEqual(rebuilt.get_history(), ["Nf3", "g5", "h4"])
+        self.assertEqual((rebuilt.get_result(), rebuilt.get_termination()), ("1-0", "resignation"))
+        self.assertEqual(rebuilt.get_pgn(), game.get_pgn())
+
     def test_initial_state(self) -> None:
         game = Game("test-game")
 

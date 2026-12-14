@@ -1,9 +1,11 @@
-"""In-memory chess game state and move validation."""
+"""Chess game state and move validation."""
 
 from datetime import date
 
 import chess
 import chess.pgn
+
+from game_record import GameRecord
 
 
 class Game:
@@ -17,6 +19,25 @@ class Game:
             raise ValueError(f"Illegal position: {self._position_problems()}.")
         self._resigned: chess.Color | None = None
         self._started = date.today()
+        self._version = 0
+
+    @classmethod
+    def from_record(cls, record: GameRecord) -> "Game":
+        """Rebuild a stored game by replaying its moves from its initial FEN."""
+        game = cls(record.game_id, record.initial_fen)
+        for uci in record.moves:
+            game._board.push_uci(uci)
+        if record.resigned is not None:
+            game.resign(record.resigned)
+        game._started = record.started
+        game._version = record.version
+        return game
+
+    def to_record(self) -> GameRecord:
+        """Return the stored form of this game, at the version it was loaded or created with."""
+        resigned = None if self._resigned is None else ("white" if self._resigned == chess.WHITE else "black")
+        moves = tuple(move.uci() for move in self._board.move_stack)
+        return GameRecord(self._game_id, self.get_initial_fen(), moves, resigned, self._started, self._version)
 
     def _position_problems(self) -> str:
         """Name what makes the position illegal, such as 'no black king', so the sender can fix its FEN."""

@@ -12,6 +12,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from auth_config import AuthConfig
 from token_verifier import Auth0TokenVerifier
 from game_service import GameService
+from mongo_game_repository import MongoGameRepository
 
 
 def transport_security() -> TransportSecuritySettings:
@@ -48,7 +49,7 @@ if auth_config:
     # The SDK serves the metadata at /.well-known/oauth-protected-resource/mcp. Serve it at the root too,
     # where some clients look first.
     mcp.custom_route("/.well-known/oauth-protected-resource", methods=["GET", "OPTIONS"])(auth_config.metadata_endpoint())
-game_service = GameService()
+game_service = GameService(MongoGameRepository.from_env())
 BOARD_HTML = Path(__file__).parent / "ui" / "board.html"
 # Hosts such as claude.ai cache the view by URI, so a content hash in the URI makes them load a changed board.
 BOARD_URI = f"ui://your-move/board-{hashlib.sha256(BOARD_HTML.read_bytes()).hexdigest()[:8]}.html"

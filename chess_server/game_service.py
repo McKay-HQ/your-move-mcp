@@ -1,34 +1,36 @@
-"""Manage in-memory chess games for client adapters."""
+"""Play chess games for client adapters, loading and saving them through a repository."""
 
 from collections.abc import Callable
 
 import chess
 
 from game import Game
-from game_manager import GameManager
+from game_repository import GameRepository
+from stale_game_error import StaleGameError
 
 
 class GameService:
     """Provide structured game responses for client adapters."""
 
-    def __init__(self) -> None:
-        self._game_manager = GameManager()
+    def __init__(self, repository: GameRepository) -> None:
+        self._repository = repository
 
     def start_game(self, fen: str | None = None) -> dict[str, object]:
         try:
-            game = self._game_manager.create_game(fen)
+            game = Game(self._repository.next_id(), fen)
         except ValueError as exc:
             return {"error": {"code": "invalid_fen", "message": f"{exc} Pass a legal FEN, or none for the standard start."}}
+        self._repository.create(game)
         return self._game_state(game)
 
     def get_game(self, game_id: str) -> dict[str, object]:
-        game = self._game_manager.get_game(game_id)
+        game = self._repository.find_by_id(game_id)
         if game is None:
             return self._unknown_game(game_id)
         return self._game_state(game)
 
     def get_pgn(self, game_id: str) -> dict[str, object]:
-        game = self._game_manager.get_game(game_id)
+        game = self._repository.find_by_id(game_id)
         if game is None:
             return self._unknown_game(game_id)
         return {"game_id": game_id, "pgn": game.get_pgn()}
@@ -42,7 +44,7 @@ class GameService:
     def _apply(
         self, game_id: str, action: Callable[[Game], None], invalid_code: str
     ) -> dict[str, object]:
-        game = self._game_manager.get_game(game_id)
+        game = self._repository.find_by_id(game_id)
         if game is None:
             return self._unknown_game(game_id)
         try:
@@ -54,7 +56,16 @@ class GameService:
                 **state,
                 "error": {"code": code, "message": str(exc)},
             }
+        try:
+            self._repository.save(game)
+        except StaleGameError:
+            return self._stale_game(game_id)
         return self._game_state(game)
+
+    def _stale_game(self, game_id: str) -> dict[str, object]:
+        """Report that another client changed the game first, with the position as it now stands."""
+        message = "The game changed before this change was saved. Read the new position and try again."
+        return {**self.get_game(game_id), "error": {"code": "stale_game", "message": message}}
 
     @staticmethod
     def _unknown_game(game_id: str) -> dict[str, object]:

@@ -8,7 +8,7 @@ import sys
 import unittest
 
 from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from mcp.client.stdio import get_default_environment, stdio_client
 from starlette.testclient import TestClient
 
 from mcp_server import mcp
@@ -19,6 +19,8 @@ async def connect():
     server = StdioServerParameters(
         command=sys.executable,
         args=[str(Path(__file__).with_name("mcp_server.py"))],
+        # The SDK passes only a few safe variables by default. Add just what the server needs.
+        env={**get_default_environment(), "MONGODB_URI": os.environ["MONGODB_URI"]},
     )
     async with stdio_client(server) as (reader, writer):
         async with ClientSession(reader, writer) as session:
