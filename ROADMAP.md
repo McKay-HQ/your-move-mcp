@@ -6,7 +6,7 @@ Let a human play chess against a model inside the chat, on a board that is alway
 
 The project also demonstrates a modern, secure, containerized service built with AI tools: one-command local setup, tests and security checks in CI, and a public deployment on Azure.
 
-`chess/` owns game state, rules, and MCP, and serves the interactive board as an MCP App that the AI client renders in the chat. `web/` builds the board and provides a Node dev container for board work.
+`chess_server/` owns game state, rules, and MCP, and serves the interactive board as an MCP App that the AI client renders in the chat. `web/` builds the board and provides a Node dev container for board work.
 
 ### Out of scope: analysis and benchmarking
 
@@ -21,7 +21,7 @@ Start the analysis project after this one is deployed. Move `analysis/games/*.pg
 
 ## Milestone 1 — Play through an external MCP client
 
-Follow the detailed implementation checklist in [chess/MILESTONE_1.md](chess/MILESTONE_1.md).
+Follow the detailed implementation checklist in [chess_server/MILESTONE_1.md](chess_server/MILESTONE_1.md).
 
 - [x] Use `python-chess` to manage standard games and validate moves. Expose `start_game`, `get_game`, and `make_move` through a local stdio MCP server with explicit game results.
 - [x] Connect an external model through an MCP-compatible host and play a game using the tools.
@@ -47,8 +47,9 @@ Serve the board as an [MCP App](https://modelcontextprotocol.io/docs/extensions/
 Top priority. "Chess Arena" collides with [ChessArena](https://arxiv.org/abs/2509.24239), an ACL 2026 benchmark where LLMs play each other for a leaderboard, and "arena" is common among chess MCP servers. This project is a human-versus-model board, not a benchmark, and its name should say so.
 
 - [x] Choose a name: Your Move, with the repository slug `your-move-mcp`. It names the turn-taking loop the board is built around. The slug was free on GitHub, PyPI, and npm. An unrelated fitness MCP server, "Your Move Exercise Video API", shares the display name in MCP directories, so listings say chess.
-- [ ] Rename the project: the GitHub repository, the image and Compose project names, the `FastMCP` server name, the `ui://` board URI, AGENTS.md, README, ROADMAP, and `chess/MILESTONE_1.md`.
-- [ ] Rename `chess/` to `chess_server/` in the same pass, because a folder or package named `chess` hides python-chess's `chess` module (and `mcp` would hide the MCP SDK). Update the dev container, Compose, the board copy path, and the docs.
+- [x] Rename the project in the code and docs: the image and Compose project names, the `FastMCP` server name, the `ui://` board URI, the PGN `Event` header, the board package, the dev containers, AGENTS.md, README, ROADMAP, and `MILESTONE_1.md`. The dev container volumes have new names, so Codex needs a new sign-in. All 37 tests passed through Compose, and the server reported `Your Move` and served the board at `ui://your-move/board-<hash>.html`.
+- [x] Rename `chess/` to `chess_server/`, because a folder or package named `chess` hides python-chess's `chess` module (and `mcp` would hide the MCP SDK). Updated the dev container, Compose, `.gitattributes`, and the docs. Earlier checklist entries keep the old path as they were recorded. All 37 tests passed from the new folder.
+- [ ] Rename the GitHub repository to `your-move-mcp` after merging, then update the `origin` URL and the Claude Desktop config.
 
 ## Milestone 4 — Clean up the code and configuration
 
@@ -85,4 +86,4 @@ Ship a public demo that a reader can try by pasting one URL into claude.ai or Ch
 
 ## Working with Codex
 
-Keep this file at the repo root and keep detailed implementation checklists with the component they cover. When reopening a dev container scoped to `chess/`, use `chess/MILESTONE_1.md` to resume if the root is outside the mounted workspace. Mark milestones complete after verifying their acceptance checks. Keep setup commands in the README and credentials outside the repository.
+Keep this file at the repo root and keep detailed implementation checklists with the component they cover. When reopening a dev container scoped to `chess_server/`, use `chess_server/MILESTONE_1.md` to resume if the root is outside the mounted workspace. Mark milestones complete after verifying their acceptance checks. Keep setup commands in the README and credentials outside the repository.

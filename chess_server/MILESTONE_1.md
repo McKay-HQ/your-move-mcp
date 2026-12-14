@@ -6,7 +6,7 @@ Connect an external AI model through an MCP-compatible host and play a standard 
 
 ## Layout and boundaries
 
-- List Python dependencies in `chess/requirements.txt` for now. Keep Python modules directly in `chess/` for now.
+- List Python dependencies in `chess_server/requirements.txt` for now. Keep Python modules directly in `chess_server/` for now.
 - `game.py` owns board state, move validation, and history with `python-chess`. Keep it independent of MCP, model providers, and user interfaces.
 - `game_manager.py` generates game IDs, passes them to `Game`, and stores games in memory.
 - `game_service.py` uses `GameManager` and provides structured responses for starting games, reading state, and submitting moves.
@@ -56,7 +56,7 @@ See the [README](../README.md) for client setup and a reproducible tool sequence
 
 ## Resume after reopening the container
 
-Open the host `chess/` folder in VS Code and run **Dev Containers: Reopen in Container**. The configuration mounts the parent repository at `/workspaces/your-move-mcp` and opens its `chess/` subfolder. From the container terminal, `git rev-parse --show-toplevel` should return `/workspaces/your-move-mcp`.
+Open the host `chess_server/` folder in VS Code and run **Dev Containers: Reopen in Container**. The configuration mounts the parent repository at `/workspaces/your-move-mcp` and opens its `chess_server/` subfolder. From the container terminal, `git rev-parse --show-toplevel` should return `/workspaces/your-move-mcp`.
 
 - [x] Built the dev image and verified the configured mount in Docker. Git found the repository root from `chess/`, and all three game tests passed.
 - [x] Added the root README with dev container setup and the test command. All three game tests passed using the VS Code dev container image.

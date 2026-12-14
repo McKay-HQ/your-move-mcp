@@ -2,9 +2,9 @@
 
 ## Project context
 
-- At the start of each new project session, read `ROADMAP.md` from the repository root to identify the active milestone, then read its linked checklist. From `chess/`, the roadmap is at `../ROADMAP.md`. Read any other Markdown instructions, checklists, and skill files relevant to the task. Follow any component-specific `AGENTS.md` in scope.
-- `chess/` owns game state, move validation, the MCP tools, and the in-chat board served as an MCP App. `web/` provides a Node dev container for board frontend work. Engine analysis and benchmarking belong to a separate project, as the roadmap describes. Clients use the chess backend as the source of truth.
-- When the dev container opens only `chess/`, use its local instructions and milestone checklist to resume.
+- At the start of each new project session, read `ROADMAP.md` from the repository root to identify the active milestone, then read its linked checklist. From `chess_server/`, the roadmap is at `../ROADMAP.md`. Read any other Markdown instructions, checklists, and skill files relevant to the task. Follow any component-specific `AGENTS.md` in scope.
+- `chess_server/` owns game state, move validation, the MCP tools, and the in-chat board served as an MCP App. `web/` provides a Node dev container for board frontend work. Engine analysis and benchmarking belong to a separate project, as the roadmap describes. Clients use the chess backend as the source of truth.
+- When the dev container opens only `chess_server/`, use its local instructions and milestone checklist to resume.
 
 ## Working on changes
 
@@ -17,7 +17,7 @@
 
 ## Git and the dev container
 
-- Use a single Git repository at the Your Move MCP root. Check it with `git rev-parse --show-toplevel`. If the container sees only `chess/` and cannot see the root repository, perform Git operations from the host repo or reopen the container with the repository root mounted. The container can still use `chess/` as its working directory.
+- Use a single Git repository at the Your Move MCP root. Check it with `git rev-parse --show-toplevel`. If the container sees only `chess_server/` and cannot see the root repository, perform Git operations from the host repo or reopen the container with the repository root mounted. The container can still use `chess_server/` as its working directory.
 - If Git has never been initialized, initialize it at the project root. Review `.gitignore` and staged changes before the first commit.
 - Use the existing Git identity. If the container lacks one, use the user's provided name and email in repo-local config. Keep the host's global configuration intact.
 - Stage only files relevant to the task. Review `git diff --cached` before committing. Use focused commits with descriptive messages when asked to commit. Show the user the exact proposed commit message and wait for their approval before creating the commit. Use the approved wording.

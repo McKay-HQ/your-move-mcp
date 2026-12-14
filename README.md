@@ -52,7 +52,7 @@ The host launches the server and exchanges MCP messages on its standard streams.
 
 A rejected move returns a normal tool result with an `error` field, not an MCP error result (`isError: true`). Many hosts show the model only the text of an error result. A normal result carries the unchanged game state with the error, including the FEN and `legal_moves`, so the model can choose a legal move and retry without calling `get_game` again.
 
-For live acceptance, ask a model in the MCP host to start a game, play Black, and wait for you to supply White's moves. Have the model read the latest state and submit each of its moves through `make_move`. Use one `game_id` until `is_over` is true. Model access is managed by the host. The automated suite verifies the protocol and chess behavior, and live model play is tracked in the [milestone checklist](chess/MILESTONE_1.md).
+For live acceptance, ask a model in the MCP host to start a game, play Black, and wait for you to supply White's moves. Have the model read the latest state and submit each of its moves through `make_move`. Use one `game_id` until `is_over` is true. Model access is managed by the host. The automated suite verifies the protocol and chess behavior, and live model play is tracked in the [milestone checklist](chess_server/MILESTONE_1.md).
 
 ## Try a remote MCP connection with ngrok
 
@@ -140,13 +140,13 @@ docker compose run --rm --build test
 
 ## Develop in the dev containers
 
-Open `chess/` or `web/` in VS Code and run **Dev Containers: Reopen in Container**. The `chess/` container mounts the repository, so the server tests need a built board at `chess/ui/board.html`, which Git ignores. Build it in the `web/` container, then copy it from the repository root:
+Open `chess_server/` or `web/` in VS Code and run **Dev Containers: Reopen in Container**. The `chess_server/` container mounts the repository, so the server tests need a built board at `chess_server/ui/board.html`, which Git ignores. Build it in the `web/` container, then copy it from the repository root:
 
 ```sh
-cp web/dist/index.html chess/ui/board.html
+cp web/dist/index.html chess_server/ui/board.html
 ```
 
-In the `chess/` container, run the tests with `python -B -m unittest discover -v`.
+In the `chess_server/` container, run the tests with `python -B -m unittest discover -v`.
 
 The board's source is in `web/`: React and TypeScript, built by Vite into one self-contained HTML file, as MCP Apps require. In the `web/` container, run:
 
@@ -158,4 +158,4 @@ npm run build
 
 `docker compose build` builds the board the same way and copies it into the chess image, so the chess server never depends on `web/` source. The server serves the board as is.
 
-See the [roadmap](ROADMAP.md) and [Milestone 1 checklist](chess/MILESTONE_1.md) for project status.
+See the [roadmap](ROADMAP.md) and [Milestone 1 checklist](chess_server/MILESTONE_1.md) for project status.

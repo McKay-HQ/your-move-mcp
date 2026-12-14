@@ -7,7 +7,7 @@
   },
   "overrideCommand": true,
   "workspaceMount": "source=${localWorkspaceFolder}/..,target=/workspaces/your-move-mcp,type=bind",
-  "workspaceFolder": "/workspaces/your-move-mcp/chess",
+  "workspaceFolder": "/workspaces/your-move-mcp/chess_server",
   "mounts": [
     "type=volume,source=your-move-codex,target=/root/.codex"
   ],

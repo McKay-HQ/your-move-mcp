@@ -11,7 +11,7 @@ services:
   chess:
     image: your-move-mcp
     build:
-      context: ./chess
+      context: ./chess_server
       target: runtime
       additional_contexts:
         board: service:board
@@ -25,7 +25,7 @@ services:
   # Run with: docker compose run --rm test
   test:
     build:
-      context: ./chess
+      context: ./chess_server
       target: test
       additional_contexts:
         board: service:board

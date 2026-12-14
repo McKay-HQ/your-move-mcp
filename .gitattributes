@@ -1,2 +1,2 @@
 # Built from web/ (see README); review the source there, not this file.
-chess/ui/board.html linguist-generated=true -diff
+chess_server/ui/board.html linguist-generated=true -diff
