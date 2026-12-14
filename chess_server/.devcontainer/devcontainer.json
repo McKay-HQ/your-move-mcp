@@ -11,6 +11,10 @@
   "mounts": [
     "type=volume,source=your-move-codex,target=/root/.codex"
   ],
+  "runArgs": ["--network=your-move-mcp_default"],
+  "containerEnv": {
+    "MONGODB_URI": "mongodb://mongo:27017/your_move_test"
+  },
   "customizations": {
     "vscode": {
       "extensions": ["ms-python.python", "openai.chatgpt"],

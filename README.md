@@ -1,6 +1,6 @@
 # Your Move MCP
 
-Your Move MCP exposes standard chess games to MCP-compatible clients. The server uses `python-chess` for move validation and keeps games in memory for the lifetime of the server process.
+Your Move MCP exposes standard chess games to MCP-compatible clients. The server uses `python-chess` for move validation and stores games in MongoDB, so every server process sees the same games and they survive restarts.
 
 ## Build and run
 
@@ -10,32 +10,31 @@ Install Docker with Compose. From the repository root, run:
 docker compose up --build
 ```
 
-Compose builds the board from `web/` into the `your-move-mcp` image and starts the server over Streamable HTTP at `http://127.0.0.1:8000/mcp`. Stop it with Ctrl+C. Games are kept in memory, so stopping or recreating the container clears them.
+Compose builds the board from `web/` into the `your-move-mcp` image, starts MongoDB, and starts the server over Streamable HTTP at `http://127.0.0.1:8000/mcp`. Stop it with Ctrl+C. Games are kept in the `mongo-data` volume, so they survive restarts; `docker compose down -v` deletes them. MongoDB is reachable only from containers on the Compose network.
 
 To set a public hostname or turn on Auth0 sign-in, copy `.env.example` to `.env` and fill in the values. Compose reads `.env` on the next `docker compose up`. Without it, the server runs locally with no sign-in.
 
 ## Connect an MCP client over stdio
 
-A stdio host starts its own server container for each session, so it uses the image without `docker compose up`. From the repository root, build the image. Rebuild it after pulling changes.
+A stdio host starts its own server containers, which store games in the Compose MongoDB. Start Compose first, as above, and keep it running. It also rebuilds the image after you pull changes.
 
-```sh
-docker compose build chess
-```
-
-Register the following command in your MCP host. This example uses the `mcpServers` JSON format. Use the equivalent stdio command and arguments if your host uses a different format.
+Register the following command in your MCP host. This example uses the `mcpServers` JSON format, as in Claude Desktop's `claude_desktop_config.json`. Use the equivalent stdio command and arguments if your host uses a different format.
 
 ```json
 {
   "mcpServers": {
     "your-move": {
       "command": "docker",
-      "args": ["run", "--rm", "-i", "--network", "none", "your-move-mcp"]
+      "args": ["run", "--rm", "-i", "--network", "your-move-mcp_default",
+               "-e", "MONGODB_URI=mongodb://mongo:27017/your_move", "your-move-mcp"]
     }
   }
 }
 ```
 
-The host launches the server and exchanges MCP messages on its standard streams. Keep `-i` so Docker leaves stdin open.
+The host launches the server and exchanges MCP messages on its standard streams. Keep `-i` so Docker leaves stdin open. `--network` joins the Compose network so the server can reach MongoDB, and `-e` passes the database address, because hosts pass only a few environment variables to the servers they start.
+
+A host may start more than one server process. Claude Desktop sends the model's tool calls to one and the board's to another. They share games through MongoDB, so the board stays in sync.
 
 ### Verify the tools
 
@@ -81,7 +80,7 @@ ngrok http http://127.0.0.1:8000 --url=https://YOUR_NGROK_DOMAIN --traffic-polic
 
 Register `https://YOUR_NGROK_DOMAIN/mcp` as a Streamable HTTP server in the MCP host and configure the Basic Auth header there. Confirm that an unauthenticated request receives `401`, then run the tool verification steps above through the tunnel. If your host requires OAuth, use a compatible authorization setup before the remote test. This Basic Auth policy is for hosts that support custom headers. [ngrok Windows install](https://ngrok.com/download/windows) · [MCP transport specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 
-Chess games remain in memory in one server process and are shared by game ID across HTTP requests. Restarting the server clears all games. Use this tunnel for a trusted test client. Shared access for untrusted clients would require game-level authorization.
+Games are stored in MongoDB and shared by game ID across HTTP requests. Anyone who knows a game's ID can play it. Use this tunnel for a trusted test client. Shared access for untrusted clients would require game-level authorization.
 
 ### Play on the board in claude.ai
 
@@ -146,7 +145,7 @@ Open `chess_server/` or `web/` in VS Code and run **Dev Containers: Reopen in Co
 cp web/dist/index.html chess_server/ui/board.html
 ```
 
-In the `chess_server/` container, run the tests with `python -B -m unittest discover -v`.
+The tests store games in MongoDB, so start Compose on the host (`docker compose up -d mongo`) before opening the `chess_server/` container. The container joins the Compose network and uses the `your_move_test` database. Run the tests with `python -B -m unittest discover -v`.
 
 The board's source is in `web/`: React and TypeScript, built by Vite into one self-contained HTML file, as MCP Apps require. In the `web/` container, run:
 
