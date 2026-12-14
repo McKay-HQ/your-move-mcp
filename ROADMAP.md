@@ -2,9 +2,22 @@
 
 ## Project goal
 
-Play chess against a model on a responsive board that stays in place between moves. Let other agents play through the same game tools. Use Stockfish to review moves and compare model behavior under repeatable conditions.
+Let a human play chess against a model inside the chat, on a board that is always consistent with the game. Chat models offer text moves or a drawn board that goes wrong, and existing chess plugins support only one color or show a board a move behind. This project serves the board as an MCP App backed by a server that is the single source of truth.
 
-The root coordinates three areas. `chess/` owns game state, rules, and MCP, and serves the interactive board as an MCP App that the AI client renders in the chat. `web/` provides a Node dev container for board frontend work if the board needs a build step. `analysis/` is the planned home for Stockfish integration and evaluation. Each can evolve independently. Decide how to run or deploy them as the need arises.
+The project also demonstrates a modern, secure, containerized service built with AI tools: one-command local setup, tests and security checks in CI, and a public deployment on Azure.
+
+`chess/` owns game state, rules, and MCP, and serves the interactive board as an MCP App that the AI client renders in the chat. `web/` builds the board and provides a Node dev container for board work.
+
+### Out of scope: analysis and benchmarking
+
+Stockfish analysis, model comparison, and position retrieval move to a separate project with its own audience. Players who use the board need none of it. The two projects stay decoupled:
+
+- The analysis project reads games only as PGN or FEN, from `get_pgn` and `get_game`. It never reads this project's database.
+- A benchmark harness plays models through the same MCP tools as any other client.
+- If the analysis service is itself an MCP server, a host can connect both, and the model passes a game's PGN from one to the other with no code linking them.
+- This project supports it by keeping the tool interface a stable, typed contract and recording the players in PGN. It adds no export API, events, or callbacks until the analysis project needs them.
+
+Start the analysis project after this one is deployed. Move `analysis/games/*.pgn` there.
 
 ## Milestone 1 — Play through an external MCP client
 
@@ -27,39 +40,46 @@ Serve the board as an [MCP App](https://modelcontextprotocol.io/docs/extensions/
 - [x] Verify the board in a remote host through Streamable HTTP and ngrok. claude.ai connected as a custom connector with no sign-in, listed the tools, rendered the board, and played moves both ways. claude.ai asks the user to approve each app message. With "Allow once" the message went through at once. After "Always allow", messages were delayed, and some failed or arrived twice. The board no longer sends a message after each move. It shows a "Send to model" button and asks the player to type "your move" in the chat, which works in every host. claude.ai caches the view by URI, so the server puts a hash of `board.html` in the board's URI to make hosts load a changed board. ChatGPT web also connected as a custom connector with no auth, and there the board's "Send to model" messages reached the model without an approval prompt. The board follows the host's light or dark theme, verified in ChatGPT's dark mode.
 - [x] Start a game from a position. `start_game` takes an optional `fen` and rejects malformed or illegal positions with `invalid_fen`. A position that is already over starts as a finished game. Game state reports `initial_fen` and `custom_start`, and `history` lists the moves since `initial_fen`, so replaying it on `initial_fen` reaches the current FEN. PGN export records the setup, and the board numbers moves from the starting move number, including Black to move. Server and board tests pass. In claude.ai, a game from the Traxler position after 5.Nxf7, with Black to move, numbered the board's move list from 5... Bxf2+, and the server rejected an illegal Qf1 from Claude before it played Kf1.
 - [x] Build and run with Docker Compose. `docker compose up --build` builds the board from `web/` into the chess image, so `board.html` is no longer committed. The built board matched the committed copy byte for byte. All 37 tests passed through `docker compose run --rm test`, and live games worked in claude.ai and ChatGPT web over ngrok, with the public host read from `.env`.
-- [ ] Require sign-in for remote hosts with Auth0 as the OAuth authorization server, chosen over self-hosted Keycloak to avoid running an identity provider. The server is a resource server only.
-  - [x] Verify Auth0 tokens (RS256 through the tenant's JWKS, issuer, audience equal to the MCP URL, expiry, required scopes), answer `401` with `resource_metadata` or `403` for a missing scope, and serve the protected resource metadata. Configured by `AUTH0_DOMAIN`, `MCP_RESOURCE_URL` and `REQUIRED_SCOPES`, and off without them. Tests cover valid, expired, wrong-audience, wrong-issuer and forged tokens, tokens in the query string, the `401` header, scopes and the metadata.
-  - [ ] Set up the Auth0 tenant from the README checklist: the API, the Resource Parameter Compatibility Profile, registration, and callback URLs.
-  - [ ] Sign in and play through claude.ai and ChatGPT over ngrok.
-  - Not yet: tying games to signed-in users. That comes with player roles in Milestone 3.
+- [x] Verify Auth0 tokens when the server runs with OAuth (RS256 through the tenant's JWKS, issuer, audience equal to the MCP URL, expiry, required scopes), answer `401` with `resource_metadata` or `403` for a missing scope, and serve the protected resource metadata. Configured by `AUTH0_DOMAIN`, `MCP_RESOURCE_URL` and `REQUIRED_SCOPES`, and off without them. Tests cover valid, expired, wrong-audience, wrong-issuer and forged tokens, tokens in the query string, the `401` header, scopes and the metadata.
 
-## Milestone 3 — Support other agents and models
+## Milestone 3 — Rename the project
 
-- [ ] Reorganize the server before adding to it. Rename `chess/` to `chess_server/`, because a folder or package named `chess` would hide python-chess's `chess` module (and `mcp` would hide the MCP SDK). Group its modules into packages, such as `game/`, `auth/` and `board/`, with tests alongside, keeping one class per file. Update the imports, the dev container, the Dockerfile and `docker build` commands, AGENTS.md, README, ROADMAP, `MILESTONE_1.md`, the board copy path, and the Claude Desktop config.
+Top priority. "Chess Arena" collides with [ChessArena](https://arxiv.org/abs/2509.24239), an ACL 2026 benchmark where LLMs play each other for a leaderboard, and "arena" is common among chess MCP servers. This project is a human-versus-model board, not a benchmark, and its name should say so.
 
-- [ ] Let independently connected clients join the same game through a shared backend. Preserve the tool names and structured game responses from Milestone 1.
-- [ ] Track player roles and turns. Reject wrong-turn and stale submissions so two clients cannot accidentally advance the same position twice.
-- [ ] Make the board optional on the server. Move the board resource, its URI and `show_board`'s UI link out of `mcp_server.py` into one board view that the server registers only when `ui/board.html` is present. Today the server reads `board.html` at startup and cannot start without it, even for clients that use only the tools.
-- [ ] Record the players in PGN export. Fill the `White` and `Black` headers from the player roles, such as the user and the model, instead of `?`, so saved games show who played each side.
-- [ ] Add model selection through a client-side provider interface. Demonstrate the same game tools with a second client or model. Add model-vs-model play after human-vs-model play is stable.
+- [ ] Choose a name. Check it against GitHub, PyPI, and existing MCP servers.
+- [ ] Rename the project: the GitHub repository, the image and Compose project names, the `FastMCP` server name, the `ui://` board URI, AGENTS.md, README, ROADMAP, and `chess/MILESTONE_1.md`.
+- [ ] Rename `chess/` to `chess_server/` in the same pass, because a folder or package named `chess` hides python-chess's `chess` module (and `mcp` would hide the MCP SDK). Group its modules into packages, such as `game/`, `auth/`, and `board/`, with tests alongside, one class per file. Update the imports, the dev container, the Dockerfile, Compose, the board copy path, and the Claude Desktop config.
 
-## Milestone 4 — Add Stockfish analysis
+## Milestone 4 — Clean up the code and configuration
 
-- [ ] Run Stockfish as a local executable and call it through the Python UCI integration. Keep analysis separate from game state.
-- [ ] Return a recommended move, evaluation with explicit perspective, and a short continuation. Handle engine unavailability and terminal positions.
-- [ ] Analyze a completed move or a saved position, starting with the Traxler Counterattack. Keep engine suggestions out of unassisted model games.
+An in-depth pass before deployment, so the code, configuration, and docs read as a finished project.
 
-## Milestone 5 — Compare model behavior
+- [ ] Make `docker compose up` the only local setup. With no `.env`, the server runs locally with no auth and no tunnel, ready for local clients: Claude Code over Streamable HTTP, or Claude Desktop with the board over stdio through `docker run -i`. Web hosts such as claude.ai and ChatGPT cannot reach localhost, so they use the deployed URL.
+- [ ] Make tunnels the user's choice. Rename `CHESS_MCP_PUBLIC_HOST` to a neutral name such as `PUBLIC_HOST`, remove ngrok examples from code and `.env.example`, and move the tunnel and Auth0 setup out of the README quickstart into optional docs. Keep dev defaults in code and production settings in the Azure deployment.
+- [ ] Keep Auth0 sign-in as opt-in configuration, off by default. Document the tenant setup (the API, the Resource Parameter Compatibility Profile, registration, and callback URLs) and an end-to-end sign-in test in the optional docs, next to the tunnel setup. The public demo stays open, because a sign-in step would turn away the people it is for.
+- [ ] Turn `GameManager` into a persistence layer. Add a `GameRepository` interface with `create`, `get`, and `save`, an in-memory implementation for unit tests, and a database implementation for runtime. `GameService` depends on the interface only. Store `initial_fen`, the moves, the result and termination (a resignation cannot be derived from the moves), and timestamps, and load a game by replaying its moves. Add the database as a Compose service so `docker compose up` still starts everything, and cover the database implementation with integration tests. Start with a plain SQL migration file.
+  - Decide the database: PostgreSQL (preferred; Azure Flexible Server B1ms is free for 12 months, then about $13–15 a month) or Cosmos DB for MongoDB (free tier).
+- [ ] Reject stale moves. `save` checks a version, such as the move count, so two clients cannot advance the same position twice. This guards the core promise that the board never falls behind.
+- [ ] Make the board optional at startup. Register `show_board` and the board resource only when `ui/board.html` is present, so the server runs with the tools alone, outside Docker, and in tests. Today it reads `board.html` at startup and cannot start without it.
+- [ ] Support hosts without views. `show_board` also returns a text diagram drawn by the server (python-chess's board, from the player's side), so text-only hosts show a correct board instead of one the model draws from the FEN. Keep `get_game` and `make_move` without it. Check whether MCP Apps hosts declare view support at initialization.
+- [ ] Make the tools a typed contract. Replace `dict[str, object]` returns with typed models so each tool publishes an output schema. Keep the tool names, keep every tool returning the full game state, and keep `get_game`, which the board polls for the model's moves and the model needs to see the position after the player's move.
+- [ ] Record the players in PGN export. Fill the `White` and `Black` headers with the player and the model instead of `?`.
+- [ ] Log tool calls by name, without game contents, to see which tools hosts and models actually use.
 
-- [ ] Build a suite of 8–10 positions, including the Traxler, positions from personal games, and stalemate.
-- [ ] Hold position, prompts, available tools, and engine settings constant within each comparison. Track tool use, move legality, recovery from rejected moves, and move quality. Score explanation accuracy separately when the model receives engine output.
-- [ ] Save the results, a reproducible command, and at least one observed failure with an explanation of how the evaluation caught it.
+## Milestone 5 — Deploy to Azure with GitHub Actions
 
-## Milestone 6 — Retrieve positions from saved games
+Ship a public demo that a reader can try by pasting one URL into claude.ai or ChatGPT.
 
-- [ ] Import personal PGNs and index exact positions or opening sequences.
-- [ ] Return matching games and move references through a read-only tool. Verify that a known position returns the expected game and that an unmatched position returns an empty result.
-- [ ] Consider similar-position search after exact lookup is useful.
+- [ ] Run CI on every pull request: the server tests through Compose, the board tests, and the image build. Add Dependabot and a security scan such as CodeQL or Trivy.
+- [ ] Harden the open demo. Limit request size and the rate of game creation, and delete games idle for more than a set number of days. Keep the container non-root and the database user limited to the games table, with nothing else in its resource group.
+- [ ] Define the infrastructure in Bicep: Azure Container Apps with HTTPS ingress, and the database. Pass the connection string as a Container App secret. Cap the replica count and set a budget alert. With games persisted, the app can scale to zero.
+- [ ] Deploy from GitHub Actions on merge to `main`: push the image to GHCR and deploy with OIDC federated credentials, so the repository stores no Azure secrets.
+- [ ] Verify a full game on the deployed URL in claude.ai and ChatGPT web.
+
+## Milestone 6 — Finish the README
+
+- [ ] Lead with the live URL, a demo GIF, and the CI badge. Follow with the one-command quickstart, an architecture diagram, and the design decisions: the server as the source of truth, stale-move rejection, typed tools, and the open demo's hardening.
+- [ ] Then keep the project maintained and start the analysis project.
 
 ## Working with Codex
 
