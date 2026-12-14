@@ -34,6 +34,8 @@ Register the following command in your MCP host. This example uses the `mcpServe
 
 The host launches the server and exchanges MCP messages on its standard streams. Keep `-i` so Docker leaves stdin open. `--network` joins the Compose network so the server can reach MongoDB, and `-e` passes the database address, because hosts pass only a few environment variables to the servers they start.
 
+In Claude Desktop, open **Settings → Developer → Edit Config** to find `claude_desktop_config.json`. If there is no Developer section, turn on developer mode under **Help → Troubleshooting** in the app menu. Add the `your-move` entry inside `mcpServers` and leave the file's other settings alone. Then quit Desktop from the system tray or menu bar and reopen it, because closing the window leaves it running with the old configuration.
+
 A host may start more than one server process. Claude Desktop sends the model's tool calls to one and the board's to another. They share games through MongoDB, so the board stays in sync.
 
 ### Verify the tools
@@ -127,7 +129,7 @@ curl https://YOUR_NGROK_DOMAIN/.well-known/oauth-protected-resource/mcp
 
 The first returns `401` with `WWW-Authenticate: Bearer ... resource_metadata="https://YOUR_NGROK_DOMAIN/.well-known/oauth-protected-resource/mcp"`. The second returns JSON whose `resource` is your MCP URL and whose `authorization_servers` lists `https://YOUR_TENANT.us.auth0.com/`. Then add the connector in the host with OAuth sign-in, or with your own client ID if you skipped registration.
 
-Signing in proves who is calling, but games are not yet tied to users. Anyone who signs in can use any game ID. Per-user games come with player roles in Milestone 3.
+Signing in proves who is calling, but games are not tied to users. Anyone who signs in can use any game ID.
 
 ## Run the tests
 
