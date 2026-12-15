@@ -1,43 +1,24 @@
 :root {
-  --square: 52px;
+  /* 52px, or smaller on a narrow screen: 44px is the padding, rank labels and frame around the 8 squares. */
+  --square: min(52px, calc((100vw - 44px) / 8));
   --light: #f0d9b5;
   --dark: #b58863;
-  --frame: #5d4a36;
-  --highlight: #2f6fd0;
-  --text: #333;
-  --muted: #666;
-  --label: #444;
-  --faint: #888;
-  --border: #999;
-  color-scheme: light;
+  --frame: light-dark(#5d4a36, #3a2e22);
+  --highlight: light-dark(#2f6fd0, #6fa3ff);
+  --text: light-dark(#333, #e6e6e6);
+  --muted: light-dark(#666, #a8a8a8);
+  --label: light-dark(#444, #c8c8c8);
+  --faint: light-dark(#888, #8c8c8c);
+  --border: light-dark(#999, #666);
+  --piece-outline: light-dark(transparent, #fff);
+  /* Follow the system setting, unless the host gives a theme, applied as data-theme. */
+  color-scheme: light dark;
 }
-
-/* The host's theme, applied as data-theme. Without one, follow the system setting. */
-[data-theme="dark"] {
-  --frame: #3a2e22;
-  --highlight: #6fa3ff;
-  --text: #e6e6e6;
-  --muted: #a8a8a8;
-  --label: #c8c8c8;
-  --faint: #8c8c8c;
-  --border: #666;
-  color-scheme: dark;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    --frame: #3a2e22;
-    --highlight: #6fa3ff;
-    --text: #e6e6e6;
-    --muted: #a8a8a8;
-    --label: #c8c8c8;
-    --faint: #8c8c8c;
-    --border: #666;
-    color-scheme: dark;
-  }
-}
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }
 
 body { margin: 0; font-family: system-ui, sans-serif; color: var(--text); background: transparent; }
-.board-app { padding: 12px; width: max-content; }
+.board-app { padding: 12px; width: max-content; max-width: 100%; box-sizing: border-box; }
 p { margin: 6px 0 0; }
 
 .board-frame { display: grid; grid-template-columns: 16px max-content; }
@@ -51,7 +32,7 @@ p { margin: 6px 0 0; }
 .light { background: var(--light); }
 .dark { background: var(--dark); }
 .selected { box-shadow: inset 0 0 0 3px var(--highlight); }
-.target::after { content: ""; position: absolute; inset: 19px; border-radius: 50%; background: rgba(20, 60, 140, 0.45); }
+.target::after { content: ""; position: absolute; inset: 36%; border-radius: 50%; background: rgba(20, 60, 140, 0.45); }
 
 .piece { display: block; }
 .piece svg { display: block; width: 100%; height: 100%; }
@@ -62,10 +43,7 @@ p { margin: 6px 0 0; }
 .material .piece { width: 20px; height: 20px; margin-right: -4px; }
 .material .lead { margin-left: 8px; font-weight: 600; }
 /* Outline pieces shown off the board so black pieces stay visible on a dark background. */
-[data-theme="dark"] .material .piece { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .material .piece { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
-}
+.material .piece { filter: drop-shadow(0 0 1px var(--piece-outline)) drop-shadow(0 0 1px var(--piece-outline)); }
 
 .promotion { display: flex; gap: 4px; align-items: center; margin-top: 8px; font-size: 14px; }
 .promotion button { width: 44px; height: 44px; padding: 2px; border: 1px solid var(--border); border-radius: 4px; background: var(--light); cursor: pointer; }
@@ -79,5 +57,5 @@ p { margin: 6px 0 0; }
 .export { margin-top: 8px; max-width: 434px; }
 .export textarea { width: 100%; box-sizing: border-box; height: 96px; font: 12px ui-monospace, monospace; }
 
-.actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--muted); }
 .actions button { font-size: 12px; padding: 3px 8px; cursor: pointer; }
