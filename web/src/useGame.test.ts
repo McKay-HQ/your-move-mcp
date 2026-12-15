@@ -1,0 +1,157 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook } from "@testing-library/react";
+import type { App } from "@modelcontextprotocol/ext-apps";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { GameState } from "./game/types";
+import { useGame } from "./useGame";
+
+const POLL = 2_000;
+const LONGER_THAN_POLLING_LASTS = 200_000;
+
+const start: GameState = {
+  game_id: "g1", fen: "start", side_to_move: "white", legal_moves: ["e2e4"], history: [],
+  is_over: false, termination: null, result: "*", player_side: "white",
+};
+const afterMyMove: GameState = { ...start, fen: "after e4", side_to_move: "black", history: ["e4"] };
+const afterReply: GameState = { ...start, fen: "after e5", history: ["e4", "e5"] };
+
+/** Stands in for the chat app, which cannot run in a test. `server` is the game the chess server holds. */
+class FakeHost {
+  server: GameState = start;
+  callServerTool = vi.fn(async ({ name }: { name: string }) => {
+    if (name === "make_move") this.server = afterMyMove;
+    return this.reply(this.server);
+  });
+  sendMessage = vi.fn(async (): Promise<{ isError?: boolean }> => ({}));
+
+  reply(structuredContent: object) {
+    return { content: [], structuredContent: { ...structuredContent } } as object;
+  }
+
+  failure(text: string) {
+    return { isError: true, content: [{ type: "text", text }] };
+  }
+}
+
+describe("useGame", () => {
+  let host: FakeHost;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    host = new FakeHost();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  function showBoard() {
+    const { result } = renderHook(() => useGame(host as unknown as App));
+    act(() => result.current.receive(start));
+    return result;
+  }
+
+  const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+  it("shows the model's reply while polling", async () => {
+    const board = showBoard();
+    await act(() => board.current.play("e2e4"));
+    host.server = afterReply;
+    await wait(POLL);
+    expect(board.current.game?.history).toEqual(["e4", "e5"]);
+  });
+
+  it("shows the model's reply when the player sends the turn after polling stopped", async () => {
+    const board = showBoard();
+    await act(() => board.current.play("e2e4"));
+    await wait(LONGER_THAN_POLLING_LASTS);
+    expect(board.current.stalled).toBe(true);
+
+    await act(() => board.current.sendToModel());
+    expect(board.current.stalled).toBe(false);
+    host.server = afterReply;
+    await wait(POLL);
+    expect(board.current.game?.history).toEqual(["e4", "e5"]);
+  });
+
+  it("gives the model the full wait when the turn is sent just before polling stops", async () => {
+    const board = showBoard();
+    await act(() => board.current.play("e2e4"));
+    await wait(170_000);
+    await act(() => board.current.sendToModel());
+    await wait(60_000);
+    host.server = afterReply;
+    await wait(POLL);
+    expect(board.current.game?.history).toEqual(["e4", "e5"]);
+  });
+
+  it("checks again on request, on the player's own turn too", async () => {
+    const board = showBoard();
+    await wait(LONGER_THAN_POLLING_LASTS);
+    expect(board.current.stalled).toBe(true);
+    host.server = { ...start, is_over: true, termination: "resignation", result: "0-1" };
+    act(() => board.current.resume());
+    await wait(POLL);
+    expect(board.current.game?.is_over).toBe(true);
+  });
+
+  it("reports a game the server no longer has, and stops polling", async () => {
+    const board = showBoard();
+    host.callServerTool.mockImplementation(async () =>
+      host.reply({ game_id: "g1", error: { code: "unknown_game", message: "No game with ID 'g1'." } }));
+    await wait(POLL);
+    expect(board.current.notice).toBe("No game with ID 'g1'.");
+    expect(board.current.stalled).toBe(true);
+    const calls = host.callServerTool.mock.calls.length;
+    await wait(POLL * 5);
+    expect(host.callServerTool).toHaveBeenCalledTimes(calls);
+  });
+
+  it("clears a connection error once polling works again", async () => {
+    const board = showBoard();
+    host.callServerTool.mockRejectedValueOnce(new Error("Connection lost"));
+    await wait(POLL);
+    expect(board.current.notice).toContain("Connection lost");
+    await wait(POLL);
+    expect(board.current.notice).toBeNull();
+  });
+
+  it("keeps the reason a move was rejected while polling", async () => {
+    const board = showBoard();
+    host.callServerTool.mockResolvedValueOnce(
+      host.reply({ ...start, error: { code: "invalid_move", message: "Illegal move." } }));
+    await act(() => board.current.play("e2e5"));
+    await wait(POLL * 3);
+    expect(board.current.notice).toBe("Illegal move.");
+    expect(board.current.canSend).toBe(false);
+  });
+
+  it("shows why a tool failed", async () => {
+    const board = showBoard();
+    host.callServerTool.mockResolvedValueOnce(host.failure("Database unavailable"));
+    await act(() => board.current.play("e2e4"));
+    expect(board.current.notice).toContain("Database unavailable");
+  });
+
+  it("keeps the send button and says so when the host refuses the message", async () => {
+    const board = showBoard();
+    await act(() => board.current.play("e2e4"));
+    host.sendMessage.mockResolvedValueOnce({ isError: true });
+    await act(() => board.current.sendToModel());
+    expect(board.current.canSend).toBe(true);
+    expect(board.current.notice).toContain("did not send the message");
+  });
+
+  it("sends the turn once when the button is clicked twice", async () => {
+    const board = showBoard();
+    await act(() => board.current.play("e2e4"));
+    let approve = () => {};
+    host.sendMessage.mockImplementationOnce(() => new Promise((resolve) => (approve = () => resolve({}))));
+    act(() => void board.current.sendToModel());
+    act(() => void board.current.sendToModel());
+    await act(async () => approve());
+    expect(host.sendMessage).toHaveBeenCalledTimes(1);
+    expect(board.current.canSend).toBe(false);
+  });
+});
