@@ -68,8 +68,6 @@ An in-depth pass before deployment, so the code, configuration, and docs read as
 - [ ] Make tunnels the user's choice. Rename `CHESS_MCP_PUBLIC_HOST` to a neutral name such as `PUBLIC_HOST`, remove ngrok examples from code and `.env.example`, and move the tunnel and Auth0 setup out of the README quickstart into optional docs. Keep dev defaults in code and production settings in the Azure deployment.
 - [ ] Read all configuration through one typed `Settings` class with `pydantic-settings`, the counterpart of Spring's `@ConfigurationProperties`. It replaces the separate readers in `transport_security()`, `AuthConfig.from_env()` and `MongoGameRepository.from_env()`, and rejects bad values at startup. Each environment stays its own profile by setting its variables: Compose for development and tests, Azure Container App settings and secrets for production. Keep per-environment files with secrets out of the repository.
 - [ ] Keep Auth0 sign-in as opt-in configuration, off by default. Document the tenant setup (the API, the Resource Parameter Compatibility Profile, registration, and callback URLs) and an end-to-end sign-in test in the optional docs, next to the tunnel setup. The public demo stays open, because a sign-in step would turn away the people it is for.
-- [ ] Make the board optional at startup. Register `show_board` and the board resource only when `board/board.html` is present, so the server runs with the tools alone, outside Docker, and in tests. Today it reads `board.html` at startup and cannot start without it.
-- [ ] Support hosts without views. `show_board` also returns a text diagram drawn by the server (python-chess's board, from the player's side), so text-only hosts show a correct board instead of one the model draws from the FEN. Keep `get_game` and `make_move` without it. Check whether MCP Apps hosts declare view support at initialization.
 - [ ] Make the tools a typed contract. Replace `dict[str, object]` returns with typed models so each tool publishes an output schema. Keep the tool names, keep every tool returning the full game state, and keep `get_game`, which the board polls for the model's moves and the model needs to see the position after the player's move.
 - [ ] Record the players in PGN export. Fill the `White` and `Black` headers with display names, such as "Player" and the model's name, instead of `?`. There are no user accounts.
 - [ ] Log tool calls by name, without game contents, to see which tools hosts and models actually use.
@@ -88,6 +86,15 @@ Ship a public demo that a reader can try by pasting one URL into claude.ai or Ch
 
 - [ ] Lead with the live URL, a demo GIF, and the CI badge. Follow with the one-command quickstart, an architecture diagram, and the design decisions: the server as the source of truth, stale-move rejection, typed tools, and the open demo's hardening.
 - [ ] Then keep the project maintained and start the analysis project.
+
+## Milestone 7 — List in the Claude and ChatGPT directories
+
+Anyone can add the deployed server by URL, so a listing is optional. It needs the deployed URL and the finished README first.
+
+- [ ] Read the full, current submission rules of both directories and turn them into a checklist here.
+- [ ] Give every tool a title and a read-only or destructive hint, which the Claude directory requires.
+- [ ] Confirm that every tool returns meaningful text content alongside the board, as the MCP Apps specification requires.
+- [ ] Prepare the listing materials, such as screenshots, and submit.
 
 ## Working with Codex
 
