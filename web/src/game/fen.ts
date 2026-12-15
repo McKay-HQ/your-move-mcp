@@ -13,3 +13,15 @@ export function parsePlacement(fen: string): Grid {
 export function squareName(row: number, col: number): string {
   return `${FILES[col]}${8 - row}`;
 }
+
+const PIECE_NAMES: Record<string, string> = { k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn" };
+
+/** Name a FEN piece letter's type, such as "queen" for q or Q. */
+export function pieceType(piece: string): string {
+  return PIECE_NAMES[piece.toLowerCase()];
+}
+
+/** Name a FEN piece letter with its color, such as "white pawn" for P. */
+export function pieceName(piece: string): string {
+  return `${piece === piece.toUpperCase() ? "white" : "black"} ${pieceType(piece)}`;
+}
