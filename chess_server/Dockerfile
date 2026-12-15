@@ -16,13 +16,13 @@ RUN apt-get update \
 
 # The board comes from the "board" build context, which compose.yaml points at the web component's build.
 FROM base AS app
-COPY --exclude=test_*.py . .
-COPY --from=board /board.html ui/board.html
+COPY your_move ./your_move
+COPY --from=board /board.html your_move/board/board.html
 
 FROM app AS test
-COPY test_*.py ./
+COPY tests ./tests
 CMD ["python", "-B", "-m", "unittest", "discover", "-v"]
 
 FROM app AS runtime
 USER 10001:10001
-CMD ["python", "mcp_server.py"]
+CMD ["python", "-m", "your_move"]

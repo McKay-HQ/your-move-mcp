@@ -6,7 +6,7 @@ from collections.abc import Callable
 import jwt
 from mcp.server.auth.provider import AccessToken
 
-from auth_config import AuthConfig
+from your_move.auth.auth_config import AuthConfig
 
 
 class Auth0TokenVerifier:

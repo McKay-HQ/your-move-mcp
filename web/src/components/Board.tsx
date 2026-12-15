@@ -22,10 +22,11 @@ export function Board({ fen, legalMoves, bottomSide, playerSide, interactive, on
   const [selected, setSelected] = useState<string | null>(null);
   const [promotion, setPromotion] = useState<string[] | null>(null);
 
+  // Start over when the position changes or the board stops accepting moves, such as after a resignation.
   useEffect(() => {
     setSelected(null);
     setPromotion(null);
-  }, [fen]);
+  }, [fen, interactive]);
 
   const grid = parsePlacement(fen);
   const order = bottomSide === "white" ? INDICES : [...INDICES].reverse();
@@ -53,26 +54,27 @@ export function Board({ fen, legalMoves, bottomSide, playerSide, interactive, on
     <>
       <div className="board-frame">
         <div className="ranks">
-        {order.map((row) => <span key={row}>{8 - row}</span>)}
-      </div>
-      <div className="board">
-        {order.flatMap((row) =>
-          order.map((col, displayCol) => {
-            const name = squareName(row, col);
-            return (
-              <Square
-                key={name}
-                piece={grid[row][col]}
-                dark={(row + col) % 2 === 1}
-                selected={name === selected}
-                target={targets.has(name)}
-                mirrored={displayCol >= 4}
-                onClick={() => select(name)}
-              />
-            );
-          }),
-        )}
-      </div>
+          {order.map((row) => <span key={row}>{8 - row}</span>)}
+        </div>
+        <div className="board">
+          {order.flatMap((row) =>
+            order.map((col, displayCol) => {
+              const name = squareName(row, col);
+              return (
+                <Square
+                  key={name}
+                  name={name}
+                  piece={grid[row][col]}
+                  dark={(row + col) % 2 === 1}
+                  selected={name === selected}
+                  target={targets.has(name)}
+                  mirrored={displayCol >= 4}
+                  onClick={() => select(name)}
+                />
+              );
+            }),
+          )}
+        </div>
         <span />
         <div className="files">
           {order.map((col) => <span key={col}>{FILES[col]}</span>)}

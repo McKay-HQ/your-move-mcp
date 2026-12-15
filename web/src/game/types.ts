@@ -24,6 +24,9 @@ export interface GameState {
 /** An unknown game ID returns only the ID and an error. */
 export type ToolResponse = GameState | { game_id: string; error: GameError };
 
+/** What get_pgn returns: the finished or ongoing game as PGN, or an error for an unknown game ID. */
+export type PgnResponse = { game_id: string; pgn: string } | { game_id: string; error: GameError };
+
 export function isGameState(response: ToolResponse): response is GameState {
   return "fen" in response;
 }

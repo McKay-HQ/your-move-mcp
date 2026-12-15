@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 
-from game import Game
+from your_move.model.game import Game
 
 
 class GameRepository(ABC):

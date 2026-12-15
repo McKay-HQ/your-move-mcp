@@ -2,7 +2,6 @@
 
 from contextlib import asynccontextmanager
 import os
-from pathlib import Path
 import subprocess
 import sys
 import unittest
@@ -11,14 +10,14 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import get_default_environment, stdio_client
 from starlette.testclient import TestClient
 
-from mcp_server import mcp
+from your_move.server import mcp
 
 
 @asynccontextmanager
 async def connect():
     server = StdioServerParameters(
         command=sys.executable,
-        args=[str(Path(__file__).with_name("mcp_server.py"))],
+        args=["-m", "your_move"],
         # The SDK passes only a few safe variables by default. Add just what the server needs.
         env={**get_default_environment(), "MONGODB_URI": os.environ["MONGODB_URI"]},
     )
@@ -143,7 +142,7 @@ class PublicHostTests(unittest.TestCase):
         for value in ("https://foo.ngrok-free.app", "foo.ngrok-free.app/", "foo.ngrok-free.app:443"):
             with self.subTest(value=value):
                 server = subprocess.run(
-                    [sys.executable, str(Path(__file__).with_name("mcp_server.py"))],
+                    [sys.executable, "-m", "your_move"],
                     env={**os.environ, "CHESS_MCP_PUBLIC_HOST": value},
                     stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30,
                 )

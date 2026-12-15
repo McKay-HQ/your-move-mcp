@@ -1,3 +1,4 @@
+import { pieceType } from "../game/fen";
 import type { Side } from "../game/types";
 import { Piece } from "./Piece";
 
@@ -16,7 +17,7 @@ export function PromotionPicker({ moves, side, onPick }: PromotionPickerProps) {
     <div className="promotion">
       Promote to:
       {sorted.map((move) => (
-        <button key={move} onClick={() => onPick(move)} aria-label={`Promote with ${move}`}>
+        <button key={move} onClick={() => onPick(move)} aria-label={`Promote to ${pieceType(move[4])}`}>
           <Piece piece={side === "white" ? move[4].toUpperCase() : move[4]} />
         </button>
       ))}

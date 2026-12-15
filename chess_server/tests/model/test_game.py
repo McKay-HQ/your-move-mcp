@@ -6,19 +6,19 @@ from unittest.mock import patch
 
 import chess
 
-from game import Game
+from your_move.model.game import Game
 
 
 class GameTests(unittest.TestCase):
     def test_pgn_date_is_the_day_the_game_started(self) -> None:
-        with patch("game.date") as fake_date:
+        with patch("your_move.model.game.date") as fake_date:
             fake_date.today.return_value = date(2026, 12, 8)
             game = Game("test-game")
         self.assertIn('[Date "2026.12.08"]', game.get_pgn())
 
     def test_record_rebuilds_the_same_game(self) -> None:
         fen = "rnbqkbnr/pppp1ppp/8/8/4Pp2/8/PPPP2PP/RNBQKBNR w KQkq - 0 3"  # King's Gambit Accepted
-        with patch("game.date") as fake_date:
+        with patch("your_move.model.game.date") as fake_date:
             fake_date.today.return_value = date(2026, 12, 8)
             game = Game("test-game", fen)
         for uci in ("g1f3", "g7g5", "h2h4"):

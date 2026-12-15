@@ -2,7 +2,6 @@
 
 import asyncio
 import importlib.util
-from pathlib import Path
 import time
 import unittest
 from unittest import mock
@@ -11,8 +10,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 import jwt
 from starlette.testclient import TestClient
 
-from auth_config import AuthConfig
-from token_verifier import Auth0TokenVerifier
+from your_move.auth.auth_config import AuthConfig
+from your_move.auth.token_verifier import Auth0TokenVerifier
 
 ISSUER = "https://chess-test.us.auth0.com/"
 RESOURCE = "https://chess.example/mcp"
@@ -37,7 +36,7 @@ def make_token(key=KEY, **overrides) -> str:
 def load_server(env: dict[str, str]):
     """Import a fresh copy of the server with the given environment, using the local test key."""
     with mock.patch.dict("os.environ", env):
-        spec = importlib.util.spec_from_file_location("mcp_server_with_auth", Path(__file__).with_name("mcp_server.py"))
+        spec = importlib.util.find_spec("your_move.server")
         server = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(server)
     server.token_verifier.key_for = lambda token: KEY.public_key()

@@ -1,6 +1,5 @@
-"""Expose in-memory chess games over stdio or Streamable HTTP."""
+"""Define the MCP tools and board resource, and wire the server together."""
 
-import argparse
 import hashlib
 import os
 from pathlib import Path
@@ -9,10 +8,10 @@ from typing import Literal
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 
-from auth_config import AuthConfig
-from token_verifier import Auth0TokenVerifier
-from game_service import GameService
-from mongo_game_repository import MongoGameRepository
+from your_move.auth.auth_config import AuthConfig
+from your_move.auth.token_verifier import Auth0TokenVerifier
+from your_move.repository.mongo_game_repository import MongoGameRepository
+from your_move.service.game_service import GameService
 
 
 def transport_security() -> TransportSecuritySettings:
@@ -50,7 +49,7 @@ if auth_config:
     # where some clients look first.
     mcp.custom_route("/.well-known/oauth-protected-resource", methods=["GET", "OPTIONS"])(auth_config.metadata_endpoint())
 game_service = GameService(MongoGameRepository.from_env())
-BOARD_HTML = Path(__file__).parent / "ui" / "board.html"
+BOARD_HTML = Path(__file__).parent / "board" / "board.html"
 # Hosts such as claude.ai cache the view by URI, so a content hash in the URI makes them load a changed board.
 BOARD_URI = f"ui://your-move/board-{hashlib.sha256(BOARD_HTML.read_bytes()).hexdigest()[:8]}.html"
 
@@ -110,14 +109,3 @@ def show_board(game_id: str, side: Literal["white", "black"]) -> dict[str, objec
 def board() -> str:
     """Serve the interactive board view."""
     return BOARD_HTML.read_text(encoding="utf-8")
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--transport", choices=("stdio", "streamable-http"), default="stdio")
-    parser.add_argument("--host", default="127.0.0.1", help="Bind address for Streamable HTTP")
-    parser.add_argument("--port", type=int, default=8000, help="Port for Streamable HTTP")
-    args = parser.parse_args()
-    mcp.settings.host = args.host
-    mcp.settings.port = args.port
-    mcp.run(transport=args.transport)

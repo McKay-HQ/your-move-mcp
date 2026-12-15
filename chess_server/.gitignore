@@ -3,4 +3,4 @@ __pycache__/
 .pytest_cache/
 .coverage
 # Built from web/ by docker compose build.
-ui/board.html
+your_move/board/board.html

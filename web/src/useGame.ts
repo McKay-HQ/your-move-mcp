@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { App } from "@modelcontextprotocol/ext-apps";
-import { callGameTool, handTurnToModel } from "./host";
+import { callGameTool, handTurnToModel, reasonFor } from "./host";
 import { isNewerState } from "./game/sync";
 import { isGameState, type GameState, type Side, type ToolResponse } from "./game/types";
 
@@ -9,15 +9,16 @@ const MAX_POLLS = 90;
 
 /**
  * Track the game shown on the board. The server is the source of truth: the board only shows
- * states returned by the chess tools, and polls get_game while it is the opponent's turn.
+ * states returned by the chess tools, and polls get_game for changes made by the model.
  */
 export function useGame(app: App | null) {
   const [game, setGame] = useState<GameState | null>(null);
   const [playerSide, setPlayerSide] = useState<Side>("white");
   const [notice, setNotice] = useState<string | null>(null);
+  const [pollError, setPollError] = useState<string | null>(null);
+  const [pollRound, setPollRound] = useState(0);
   const [stalled, setStalled] = useState(false);
   const [pending, setPending] = useState(false);
-  const [pgn, setPgn] = useState<string | null>(null);
   const latest = useRef<GameState | null>(null);
 
   const receive = useCallback((response: ToolResponse) => {
@@ -25,9 +26,16 @@ export function useGame(app: App | null) {
       latest.current = response;
       setGame(response);
       setStalled(false);
+      setPollError(null);
       if (response.player_side) setPlayerSide(response.player_side);
     }
     setNotice(response.error ? (response.error.message ?? response.error.code) : null);
+  }, []);
+
+  /** Start a fresh round of polling, whether or not the last one has stopped. */
+  const resume = useCallback(() => {
+    setStalled(false);
+    setPollRound((round) => round + 1);
   }, []);
 
   const opponentsTurn = game !== null && !game.is_over && game.side_to_move !== playerSide;
@@ -44,9 +52,16 @@ export function useGame(app: App | null) {
       if (++polls > MAX_POLLS) return setStalled(true);
       try {
         const response = await callGameTool(app, "get_game", { game_id: game.game_id });
-        if (alive && isGameState(response) && isNewerState(response, latest.current)) receive(response);
+        if (!alive) return;
+        if (!isGameState(response)) {
+          // The server no longer has this game, so there is nothing left to wait for.
+          setPollError(response.error.message ?? response.error.code);
+          return setStalled(true);
+        }
+        setPollError(null);
+        if (isNewerState(response, latest.current)) receive(response);
       } catch (error) {
-        if (alive) setNotice(String(error));
+        if (alive) setPollError(reasonFor(error));
       }
       if (alive) timer = setTimeout(poll, POLL_MS);
     };
@@ -55,25 +70,12 @@ export function useGame(app: App | null) {
       alive = false;
       clearTimeout(timer);
     };
-  }, [app, game, receive]);
-
-  useEffect(() => {
-    setPgn(null);
-    if (!app || !game?.is_over) return;
-    let alive = true;
-    callGameTool(app, "get_pgn", { game_id: game.game_id })
-      .then((response) => {
-        if (alive && "pgn" in response) setPgn(String(response.pgn));
-      })
-      .catch((error) => alive && setNotice(String(error)));
-    return () => {
-      alive = false;
-    };
-  }, [app, game?.game_id, game?.is_over]);
+  }, [app, game, pollRound, receive]);
 
   // The move to tell the model about, kept until the model replies. Hosts gate app messages
   // differently, so the player sends it with a button or by typing in the chat.
   const [handoff, setHandoff] = useState<{ state: GameState; uci: string } | null>(null);
+  const [sending, setSending] = useState(false);
   useEffect(() => {
     if (!opponentsTurn) setHandoff(null);
   }, [opponentsTurn]);
@@ -87,7 +89,7 @@ export function useGame(app: App | null) {
         receive(response);
         if (isGameState(response) && !response.error) setHandoff({ state: response, uci });
       } catch (error) {
-        setNotice(String(error));
+        setNotice(reasonFor(error));
       } finally {
         setPending(false);
       }
@@ -96,14 +98,22 @@ export function useGame(app: App | null) {
   );
 
   const sendToModel = useCallback(async () => {
-    if (!app || !handoff) return;
+    if (!app || !handoff || sending) return;
+    setSending(true);
     try {
       await handTurnToModel(app, handoff.state, handoff.uci);
       setHandoff(null);
+      setNotice(null);
+      resume();
     } catch {
       setNotice("The host did not send the message. Type “your move” in the chat.");
+    } finally {
+      setSending(false);
     }
-  }, [app, handoff]);
+  }, [app, handoff, sending, resume]);
 
-  return { game, playerSide, notice, stalled, pending, opponentsTurn, pgn, receive, play, canSend: handoff !== null, sendToModel };
+  return {
+    game, playerSide, notice: pollError ?? notice, stalled, pending, opponentsTurn,
+    receive, resume, play, canSend: handoff !== null, sending, sendToModel,
+  };
 }

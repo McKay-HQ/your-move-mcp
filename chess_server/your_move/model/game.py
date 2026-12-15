@@ -5,7 +5,7 @@ from datetime import date
 import chess
 import chess.pgn
 
-from game_record import GameRecord
+from your_move.model.game_record import GameRecord
 
 
 class Game:
