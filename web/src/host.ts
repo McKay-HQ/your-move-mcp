@@ -1,20 +1,27 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
-import type { GameState, ToolResponse } from "./game/types";
+import type { GameState, PgnResponse, ToolResponse } from "./game/types";
 
 type ToolResult = Awaited<ReturnType<App["callServerTool"]>>;
 
 /** Call a chess server tool through the host and return its structured response. */
-export async function callGameTool(app: App, name: string, args: Record<string, unknown>): Promise<ToolResponse> {
-  return readResponse(await app.callServerTool({ name, arguments: args }));
+export async function callGameTool<T = ToolResponse>(app: App, name: string, args: Record<string, unknown>): Promise<T> {
+  return readResponse<T>(await app.callServerTool({ name, arguments: args }));
+}
+
+/** Return a game as PGN, or throw if the server does not have it. */
+export async function getPgn(app: App, gameId: string): Promise<string> {
+  const response = await callGameTool<PgnResponse>(app, "get_pgn", { game_id: gameId });
+  if ("error" in response) throw new Error(response.error.message ?? response.error.code);
+  return response.pgn;
 }
 
 /** Return a tool result's structured response, or throw the reason the tool failed, which hosts report in the result. */
-export function readResponse(result: ToolResult): ToolResponse {
+export function readResponse<T = ToolResponse>(result: ToolResult): T {
   if (result.isError || !result.structuredContent) {
     const reason = result.content?.map((part) => (part.type === "text" ? part.text : "")).join(" ").trim();
     throw new Error(reason || "The chess server returned no game.");
   }
-  return result.structuredContent as unknown as ToolResponse;
+  return result.structuredContent as unknown as T;
 }
 
 /**

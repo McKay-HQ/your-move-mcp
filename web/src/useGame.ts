@@ -19,7 +19,6 @@ export function useGame(app: App | null) {
   const [pollRound, setPollRound] = useState(0);
   const [stalled, setStalled] = useState(false);
   const [pending, setPending] = useState(false);
-  const [pgn, setPgn] = useState<string | null>(null);
   const latest = useRef<GameState | null>(null);
 
   const receive = useCallback((response: ToolResponse) => {
@@ -73,20 +72,6 @@ export function useGame(app: App | null) {
     };
   }, [app, game, pollRound, receive]);
 
-  useEffect(() => {
-    setPgn(null);
-    if (!app || !game?.is_over) return;
-    let alive = true;
-    callGameTool(app, "get_pgn", { game_id: game.game_id })
-      .then((response) => {
-        if (alive && "pgn" in response) setPgn(String(response.pgn));
-      })
-      .catch((error) => alive && setNotice(reasonFor(error)));
-    return () => {
-      alive = false;
-    };
-  }, [app, game?.game_id, game?.is_over]);
-
   // The move to tell the model about, kept until the model replies. Hosts gate app messages
   // differently, so the player sends it with a button or by typing in the chat.
   const [handoff, setHandoff] = useState<{ state: GameState; uci: string } | null>(null);
@@ -128,7 +113,7 @@ export function useGame(app: App | null) {
   }, [app, handoff, sending, resume]);
 
   return {
-    game, playerSide, notice: pollError ?? notice, stalled, pending, opponentsTurn, pgn,
+    game, playerSide, notice: pollError ?? notice, stalled, pending, opponentsTurn,
     receive, resume, play, canSend: handoff !== null, sending, sendToModel,
   };
 }

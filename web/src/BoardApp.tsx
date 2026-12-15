@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { applyDocumentTheme, type McpUiHostContext } from "@modelcontextprotocol/ext-apps";
 import { useApp } from "@modelcontextprotocol/ext-apps/react";
 import { Board } from "./components/Board";
@@ -6,7 +6,7 @@ import { Controls, type DisplayMode } from "./components/Controls";
 import { MaterialRow } from "./components/MaterialRow";
 import { MoveList } from "./components/MoveList";
 import { PgnExport } from "./components/PgnExport";
-import { otherSide, type GameState, type Side, type ToolResponse } from "./game/types";
+import { otherSide, type GameState, type ToolResponse } from "./game/types";
 import { readResponse, reasonFor } from "./host";
 import { useGame } from "./useGame";
 
@@ -29,16 +29,15 @@ export function BoardApp() {
     },
   });
   const {
-    game, playerSide, notice, stalled, pending, opponentsTurn, pgn,
+    game, playerSide, notice, stalled, pending, opponentsTurn,
     receive, resume, play, canSend, sending, sendToModel,
   } = useGame(app);
-  const [bottomSide, setBottomSide] = useState<Side>("white");
+  const [flipped, setFlipped] = useState(false);
+  const bottomSide = flipped ? otherSide(playerSide) : playerSide;
 
   useEffect(() => {
     if (shown) receive(shown);
   }, [shown, receive]);
-
-  useEffect(() => setBottomSide(playerSide), [playerSide]);
 
   useEffect(() => {
     if (hostContext.theme) applyDocumentTheme(hostContext.theme);
@@ -48,14 +47,11 @@ export function BoardApp() {
     if (isConnected && app) setHostContext((current) => ({ ...app.getHostContext(), ...current }));
   }, [isConnected, app]);
 
-  const requestMode = useCallback(
-    async (mode: DisplayMode) => {
-      if (!app) return;
-      const result = await app.requestDisplayMode({ mode });
-      setHostContext((current) => ({ ...current, displayMode: result.mode }));
-    },
-    [app],
-  );
+  async function requestMode(mode: DisplayMode) {
+    if (!app) return;
+    const result = await app.requestDisplayMode({ mode });
+    setHostContext((current) => ({ ...current, displayMode: result.mode }));
+  }
 
   if (error) return <p className="status">Could not connect: {error.message}</p>;
   if (!isConnected || !app) return <p className="status">Connecting…</p>;
@@ -87,11 +83,11 @@ export function BoardApp() {
         </div>
       )}
       <MoveList history={game.history} fen={game.fen} />
-      {pgn && <PgnExport pgn={pgn} />}
+      {game.is_over && <PgnExport key={game.game_id} app={app} gameId={game.game_id} />}
       <Controls
         available={(hostContext.availableDisplayModes ?? []) as DisplayMode[]}
         mode={(hostContext.displayMode ?? "inline") as DisplayMode}
-        onFlip={() => setBottomSide(otherSide)}
+        onFlip={() => setFlipped(!flipped)}
         onRequestMode={requestMode}
       />
     </main>
@@ -103,7 +99,7 @@ function lastMove(game: GameState): string {
 }
 
 function status(game: GameState, opponentsTurn: boolean, stalled: boolean, canSend: boolean): string {
-  if (game.is_over) return `Game over: ${game.termination}, ${game.result}`;
+  if (game.is_over) return `Game over: ${game.termination?.replaceAll("_", " ")}, ${game.result}`;
   if (canSend) return "Your move is in. Type “your move” in the chat, or send it from here.";
   if (stalled && opponentsTurn) return "Stopped waiting for the opponent's move.";
   if (stalled) return "Your move. The board stopped checking for changes made in the chat.";
