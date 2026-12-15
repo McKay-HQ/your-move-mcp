@@ -1,4 +1,4 @@
-"""Tests for the in-memory chess game state."""
+"""Tests for the chess game model."""
 
 from datetime import date
 import unittest
