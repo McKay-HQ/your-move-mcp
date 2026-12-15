@@ -85,7 +85,9 @@ export function useGame(app: App | null) {
       if (!app || !game || pending) return;
       setPending(true);
       try {
-        const response = await callGameTool(app, "make_move", { game_id: game.game_id, uci });
+        const response = await callGameTool(app, "make_move", {
+          game_id: game.game_id, uci, moves_seen: game.history.length,
+        });
         receive(response);
         if (isGameState(response) && !response.error) setHandoff({ state: response, uci });
       } catch (error) {

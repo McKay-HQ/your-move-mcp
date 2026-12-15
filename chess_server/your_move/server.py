@@ -74,9 +74,13 @@ def get_game(game_id: str) -> dict[str, object]:
 
 
 @mcp.tool()
-def make_move(game_id: str, uci: str) -> dict[str, object]:
-    """Submit a UCI move, such as e2e4 or e7e8q, to an existing game."""
-    return game_service.make_move(game_id, uci)
+def make_move(game_id: str, uci: str, moves_seen: int | None = None) -> dict[str, object]:
+    """Submit a UCI move, such as e2e4 or e7e8q, to an existing game.
+
+    moves_seen is optional: the length of history in the position you chose the move from. If the game has
+    changed since, the move is not played, and the stale_game error comes with the current position.
+    """
+    return game_service.make_move(game_id, uci, moves_seen)
 
 
 @mcp.tool()
