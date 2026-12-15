@@ -3,9 +3,10 @@
 from datetime import datetime
 import re
 
-from pymongo.errors import DuplicateKeyError
+from pymongo import MongoClient
 
 from your_move.model.game import Game
+from your_move.repository.game_storage_error import GameStorageError
 from your_move.repository.mongo_game_repository import MongoGameRepository
 from your_move.repository.stale_game_error import StaleGameError
 from tests.mongo_support import MongoTestCase
@@ -57,7 +58,7 @@ class MongoGameRepositoryTests(MongoTestCase):
 
     def test_creating_an_existing_id_is_rejected(self) -> None:
         game = self._create_game()
-        with self.assertRaises(DuplicateKeyError):
+        with self.assertRaises(GameStorageError), self.assertLogs(level="ERROR"):
             self.repository.create(Game(game.game_id))
 
     def test_save_stores_the_change_and_advances_the_version(self) -> None:
@@ -81,3 +82,20 @@ class MongoGameRepositoryTests(MongoTestCase):
         with self.assertRaises(StaleGameError):
             self.repository.save(second)
         self.assertEqual(self.repository.find_by_id(game_id).get_history(), ["e4"])
+
+    def test_unreachable_database_is_reported_without_its_details(self) -> None:
+        client = MongoClient("mongodb://127.0.0.1:1/your_move_test", serverSelectionTimeoutMS=100)
+        self.addCleanup(client.close)
+        repository = MongoGameRepository(client.get_default_database().games)
+        game = Game(repository.next_id())
+
+        for name, call in (
+            ("create", lambda: repository.create(game)),
+            ("find", lambda: repository.find_by_id(game.game_id)),
+            ("save", lambda: repository.save(game)),
+        ):
+            with self.subTest(name), self.assertLogs(level="ERROR") as logs:
+                with self.assertRaises(GameStorageError) as raised:
+                    call()
+                self.assertEqual(str(raised.exception), "The game database is unavailable. Try again in a moment.")
+                self.assertIn("127.0.0.1:1", logs.output[0])

@@ -87,6 +87,10 @@ class Game:
         """Return the FEN the game started from, which is the standard start unless one was given."""
         return self._board.root().fen()
 
+    def count_moves(self) -> int:
+        """Return how many moves were played since the initial FEN."""
+        return len(self._board.move_stack)
+
     def get_history(self) -> list[str]:
         """Return the moves played since the initial FEN, in SAN notation."""
         history: list[str] = []

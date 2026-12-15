@@ -6,7 +6,10 @@ from your_move.model.game import Game
 
 
 class GameRepository(ABC):
-    """Store games and hand out their IDs. Games are rebuilt on each load, so a change counts only once saved."""
+    """Store games and hand out their IDs. Games are rebuilt on each load, so a change counts only once saved.
+
+    Every method that reaches the store raises GameStorageError if the store fails.
+    """
 
     @abstractmethod
     def next_id(self) -> str:

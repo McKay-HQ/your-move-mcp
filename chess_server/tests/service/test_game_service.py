@@ -76,6 +76,20 @@ class GameServiceTests(MongoTestCase):
         self.assertEqual(state["history"], ["e4"])
         self.assertEqual(self.service.get_game(game_id)["history"], ["e4"])
 
+    def test_move_chosen_from_a_position_seen_earlier_is_rejected(self) -> None:
+        game_id = self.service.start_game()["game_id"]
+        for uci in ("e2e4", "e7e5", "g1f3", "b8c6"):
+            current = self.service.make_move(game_id, uci)
+
+        rejected = self.service.make_move(game_id, "d2d4", moves_seen=2)
+
+        self.assertEqual(rejected.pop("error")["code"], "stale_game")
+        self.assertEqual(rejected, current)
+        self.assertEqual(self.service.get_game(game_id), current)
+        accepted = self.service.make_move(game_id, "d2d4", moves_seen=4)
+        self.assertNotIn("error", accepted)
+        self.assertEqual(accepted["history"], ["e4", "e5", "Nf3", "Nc6", "d4"])
+
     def test_start_game_returns_distinct_and_independent_games(self) -> None:
         first = self.service.start_game()
         second = self.service.start_game()

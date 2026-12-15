@@ -127,6 +127,19 @@ describe("useGame", () => {
     expect(board.current.canSend).toBe(false);
   });
 
+  it("tells the server which position the move was chosen from, and shows the new one if it is out of date", async () => {
+    const board = showBoard();
+    host.callServerTool.mockResolvedValueOnce(
+      host.reply({ ...afterReply, error: { code: "stale_game", message: "The game has changed." } }));
+    await act(() => board.current.play("e2e4"));
+    expect(host.callServerTool).toHaveBeenLastCalledWith({
+      name: "make_move", arguments: { game_id: "g1", uci: "e2e4", moves_seen: 0 },
+    });
+    expect(board.current.game?.history).toEqual(["e4", "e5"]);
+    expect(board.current.notice).toBe("The game has changed.");
+    expect(board.current.canSend).toBe(false);
+  });
+
   it("shows why a tool failed", async () => {
     const board = showBoard();
     host.callServerTool.mockResolvedValueOnce(host.failure("Database unavailable"));
