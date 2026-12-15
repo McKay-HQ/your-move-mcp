@@ -3,7 +3,7 @@
 from datetime import datetime, time, timezone
 from typing import Any
 
-from game_record import GameRecord
+from your_move.model.game_record import GameRecord
 
 
 class GameDocumentMapper:

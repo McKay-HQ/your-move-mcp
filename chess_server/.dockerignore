@@ -3,11 +3,11 @@
 .env
 .env.*
 .venv
-__pycache__
-*.py[cod]
+**/__pycache__
+**/*.py[cod]
 .pytest_cache
 .coverage
 .devcontainer
 .gitignore
 MILESTONE_1.md
-ui/board.html
+your_move/board/board.html

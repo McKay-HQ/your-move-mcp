@@ -3,10 +3,10 @@
 import chess
 from pymongo.collection import Collection
 
-from game import Game
-from game_service import GameService
-from mongo_game_repository import MongoGameRepository
-from test_mongo_support import MongoTestCase
+from your_move.model.game import Game
+from your_move.service.game_service import GameService
+from your_move.repository.mongo_game_repository import MongoGameRepository
+from tests.mongo_support import MongoTestCase
 
 
 class RacingRepository(MongoGameRepository):

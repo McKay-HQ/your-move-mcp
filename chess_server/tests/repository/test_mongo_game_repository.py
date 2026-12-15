@@ -5,10 +5,10 @@ import re
 
 from pymongo.errors import DuplicateKeyError
 
-from game import Game
-from mongo_game_repository import MongoGameRepository
-from stale_game_error import StaleGameError
-from test_mongo_support import MongoTestCase
+from your_move.model.game import Game
+from your_move.repository.mongo_game_repository import MongoGameRepository
+from your_move.repository.stale_game_error import StaleGameError
+from tests.mongo_support import MongoTestCase
 
 KINGS_GAMBIT_ACCEPTED = "rnbqkbnr/pppp1ppp/8/8/4Pp2/8/PPPP2PP/RNBQKBNR w KQkq - 0 3"
 

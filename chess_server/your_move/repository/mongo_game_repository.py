@@ -8,10 +8,10 @@ from pymongo import MongoClient
 from pymongo.collection import Collection
 from pymongo.errors import ConfigurationError
 
-from game import Game
-from game_document_mapper import GameDocumentMapper
-from game_repository import GameRepository
-from stale_game_error import StaleGameError
+from your_move.model.game import Game
+from your_move.repository.game_document_mapper import GameDocumentMapper
+from your_move.repository.game_repository import GameRepository
+from your_move.repository.stale_game_error import StaleGameError
 
 
 class MongoGameRepository(GameRepository):

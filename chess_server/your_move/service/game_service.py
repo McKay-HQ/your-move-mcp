@@ -4,9 +4,9 @@ from collections.abc import Callable
 
 import chess
 
-from game import Game
-from game_repository import GameRepository
-from stale_game_error import StaleGameError
+from your_move.model.game import Game
+from your_move.repository.game_repository import GameRepository
+from your_move.repository.stale_game_error import StaleGameError
 
 
 class GameService:
