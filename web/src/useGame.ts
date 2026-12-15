@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { App } from "@modelcontextprotocol/ext-apps";
 import { callGameTool, handTurnToModel, reasonFor } from "./host";
-import { isNewerState } from "./game/sync";
+import { isNewerState, isOutdated } from "./game/sync";
 import { isGameState, type GameState, type Side, type ToolResponse } from "./game/types";
 
 const POLL_MS = 2000;
@@ -88,6 +88,7 @@ export function useGame(app: App | null) {
         const response = await callGameTool(app, "make_move", {
           game_id: game.game_id, uci, moves_seen: game.history.length,
         });
+        if (isOutdated(response, latest.current)) return;
         receive(response);
         if (isGameState(response) && !response.error) setHandoff({ state: response, uci });
       } catch (error) {

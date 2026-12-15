@@ -140,6 +140,36 @@ describe("useGame", () => {
     expect(board.current.canSend).toBe(false);
   });
 
+  describe("when the reply to a move arrives late", () => {
+    const afterResigning: GameState = { ...afterMyMove, is_over: true, termination: "resignation", result: "0-1" };
+    const stale = { ...afterMyMove, error: { code: "stale_game", message: "The game has changed." } };
+
+    /** Play a move whose reply is held back while the board receives another state, then deliver the reply. */
+    async function replyAfter(shown: GameState, reply: object) {
+      const board = showBoard();
+      let deliver = () => {};
+      host.callServerTool.mockImplementationOnce(() => new Promise((resolve) => (deliver = () => resolve(host.reply(reply)))));
+      act(() => void board.current.play("e2e4"));
+      host.server = shown;
+      if (shown.game_id === start.game_id) await wait(POLL);
+      else act(() => board.current.receive(shown));
+      await act(async () => deliver());
+      return board;
+    }
+
+    it.each([
+      ["keeps a newer position", afterReply, afterMyMove],
+      ["keeps a game that has ended", afterResigning, afterMyMove],
+      ["keeps a newer position when the move was refused", afterReply, stale],
+      ["keeps another game shown since", { ...start, game_id: "g2" }, afterMyMove],
+    ])("%s", async (_name, shown, reply) => {
+      const board = await replyAfter(shown, reply);
+      expect(board.current.game).toEqual(shown);
+      expect(board.current.canSend).toBe(false);
+      expect(board.current.pending).toBe(false);
+    });
+  });
+
   it("shows why a tool failed", async () => {
     const board = showBoard();
     host.callServerTool.mockResolvedValueOnce(host.failure("Database unavailable"));
