@@ -6,7 +6,7 @@ Connect an external AI model through an MCP-compatible host and play a standard 
 
 ## Layout and boundaries
 
-- List Python dependencies in `chess_server/requirements.txt` for now. Keep Python modules directly in `chess_server/` for now.
+- List Python dependencies in `chess_server/requirements.txt` for now. Python modules sat directly in `chess_server/` during this milestone. They have since moved into the `your_move` package, so the paths below are the original ones.
 - `game.py` owns board state, move validation, and history with `python-chess`. Keep it independent of MCP, model providers, and user interfaces.
 - `game_manager.py` generates game IDs, passes them to `Game`, and stores games in memory.
 - `game_service.py` uses `GameManager` and provides structured responses for starting games, reading state, and submitting moves.

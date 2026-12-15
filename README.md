@@ -141,10 +141,11 @@ docker compose run --rm --build test
 
 ## Develop in the dev containers
 
-Open `chess_server/` or `web/` in VS Code and run **Dev Containers: Reopen in Container**. The `chess_server/` container mounts the repository, so the server tests need a built board at `chess_server/ui/board.html`, which Git ignores. Build it in the `web/` container, then copy it from the repository root:
+Open `chess_server/` or `web/` in VS Code and run **Dev Containers: Reopen in Container**. The `chess_server/` container mounts the repository, so the server tests need a built board at `chess_server/your_move/board/board.html`, which Git ignores. Build it in the `web/` container, then copy it from the repository root:
 
 ```sh
-cp web/dist/index.html chess_server/ui/board.html
+mkdir -p chess_server/your_move/board
+cp web/dist/index.html chess_server/your_move/board/board.html
 ```
 
 The tests store games in MongoDB, so start Compose on the host (`docker compose up -d mongo`) before opening the `chess_server/` container. The container joins the Compose network and uses the `your_move_test` database. Run the tests with `python -B -m unittest discover -v`.
