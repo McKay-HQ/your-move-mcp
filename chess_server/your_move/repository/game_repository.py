@@ -8,7 +8,8 @@ from your_move.model.game import Game
 class GameRepository(ABC):
     """Store games and hand out their IDs. Games are rebuilt on each load, so a change counts only once saved.
 
-    Every method that reaches the store raises GameStorageError if the store fails.
+    Every method that reaches the store is async, so a slow store never holds up other requests, and raises
+    GameStorageError if the store fails.
     """
 
     @abstractmethod
@@ -16,15 +17,15 @@ class GameRepository(ABC):
         """Return a new, unguessable game ID. Anyone who knows an ID can play that game."""
 
     @abstractmethod
-    def create(self, game: Game) -> None:
+    async def create(self, game: Game) -> None:
         """Store a new game."""
 
     @abstractmethod
-    def find_by_id(self, game_id: str) -> Game | None:
+    async def find_by_id(self, game_id: str) -> Game | None:
         """Load a game, or return None if there is no game with that ID."""
 
     @abstractmethod
-    def save(self, game: Game) -> None:
+    async def save(self, game: Game) -> None:
         """Store a changed game, or raise StaleGameError if it changed elsewhere since this copy was loaded.
 
         Save each loaded copy once, then load the game again for the next change.

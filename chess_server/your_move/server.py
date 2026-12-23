@@ -25,53 +25,53 @@ BOARD_URI = f"ui://your-move/board-{hashlib.sha256(BOARD_HTML.read_bytes()).hexd
 
 
 @mcp.tool()
-def start_game(fen: str = "") -> dict[str, object]:
+async def start_game(fen: str = "") -> dict[str, object]:
     """Start a chess game and return its ID and initial state.
 
     Leave fen empty for the standard starting position, or pass a FEN to start from that position.
     """
-    return game_service.start_game(fen or None)
+    return await game_service.start_game(fen or None)
 
 
 @mcp.tool()
-def get_game(game_id: str) -> dict[str, object]:
+async def get_game(game_id: str) -> dict[str, object]:
     """Read the position, legal moves, history, game result, and termination reason.
 
     history lists the moves played since initial_fen, which is not necessarily the standard start;
     custom_start is true when it differs.
     """
-    return game_service.get_game(game_id)
+    return await game_service.get_game(game_id)
 
 
 @mcp.tool()
-def make_move(game_id: str, uci: str, moves_seen: int | None = None) -> dict[str, object]:
+async def make_move(game_id: str, uci: str, moves_seen: int | None = None) -> dict[str, object]:
     """Submit a UCI move, such as e2e4 or e7e8q, to an existing game.
 
     moves_seen is optional: the length of history in the position you chose the move from. If the game has
     changed since, the move is not played, and the stale_game error comes with the current position.
     """
-    return game_service.make_move(game_id, uci, moves_seen)
+    return await game_service.make_move(game_id, uci, moves_seen)
 
 
 @mcp.tool()
-def get_pgn(game_id: str) -> dict[str, object]:
+async def get_pgn(game_id: str) -> dict[str, object]:
     """Export a game as PGN for analysis tools, including its result and how it ended."""
-    return game_service.get_pgn(game_id)
+    return await game_service.get_pgn(game_id)
 
 
 @mcp.tool()
-def resign(game_id: str, side: str) -> dict[str, object]:
+async def resign(game_id: str, side: str) -> dict[str, object]:
     """Resign an ongoing game for the given side, white or black. The other side wins."""
-    return game_service.resign(game_id, side)
+    return await game_service.resign(game_id, side)
 
 
 @mcp.tool(meta={"ui": {"resourceUri": BOARD_URI}, "ui/resourceUri": BOARD_URI})
-def show_board(game_id: str, side: Literal["white", "black"]) -> dict[str, object]:
+async def show_board(game_id: str, side: Literal["white", "black"]) -> dict[str, object]:
     """Show an interactive board for an existing game in the chat.
 
     Side is the color the user plays, shown at the bottom: exactly "white" or "black", lowercase.
     """
-    return {**game_service.get_game(game_id), "player_side": side}
+    return {**await game_service.get_game(game_id), "player_side": side}
 
 
 @mcp.resource(
