@@ -1,5 +1,8 @@
 version: 2
 
+# Dependabot proposes routine updates only. Major versions, and new Python versions such as 3.15, change behavior and are
+# upgraded deliberately, one at a time, as the roadmap lists.
+
 updates:
   - package-ecosystem: pip
     directory: /chess_server
@@ -8,6 +11,9 @@ updates:
     groups:
       server:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: npm
     directory: /web
@@ -16,16 +22,27 @@ updates:
     groups:
       board:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: docker
     directories: [/chess_server, /web]
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
+      - dependency-name: python
+        update-types: [version-update:semver-minor]
 
   - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
