@@ -8,8 +8,6 @@ from typing import Literal
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 
-from your_move.auth.auth_config import AuthConfig
-from your_move.auth.token_verifier import Auth0TokenVerifier
 from your_move.repository.mongo_game_repository import MongoGameRepository
 from your_move.service.game_service import GameService
 
@@ -33,21 +31,12 @@ def transport_security() -> TransportSecuritySettings:
     )
 
 
-auth_config = AuthConfig.from_env()
-token_verifier = Auth0TokenVerifier(auth_config) if auth_config else None
 mcp = FastMCP(
     "Your Move",
     json_response=True,
     stateless_http=True,
     transport_security=transport_security(),
-    auth=auth_config.auth_settings() if auth_config else None,
-    token_verifier=token_verifier,
 )
-
-if auth_config:
-    # The SDK serves the metadata at /.well-known/oauth-protected-resource/mcp. Serve it at the root too,
-    # where some clients look first.
-    mcp.custom_route("/.well-known/oauth-protected-resource", methods=["GET", "OPTIONS"])(auth_config.metadata_endpoint())
 game_service = GameService(MongoGameRepository.from_env())
 BOARD_HTML = Path(__file__).parent / "board" / "board.html"
 # Hosts such as claude.ai cache the view by URI, so a content hash in the URI makes them load a changed board.
