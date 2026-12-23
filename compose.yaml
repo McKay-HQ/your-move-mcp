@@ -10,7 +10,7 @@ services:
 
   # Stores games, so every server process sees the same ones. Reachable only on the Compose network.
   mongo:
-    image: mongo:8
+    image: mongo:9
     volumes:
       - mongo-data:/data/db
     # Checked every second while starting, so the server and tests wait only until MongoDB answers.
