@@ -115,13 +115,18 @@ Finish the tools and the board before the README describes them and the demo GIF
 - [ ] Make `docker compose up` the only local setup. With no `.env`, the server runs locally with no auth and no tunnel, ready for local clients: Claude Code over Streamable HTTP, or Claude Desktop with the board over stdio through `docker run -i`. Web hosts such as claude.ai and ChatGPT cannot reach localhost, so they use the deployed URL.
   - With no `.env`, the server now runs locally with no sign-in and no tunnel. Still to do: document how to connect Claude Code to `http://127.0.0.1:8000/mcp`.
 
-## Milestone 8 — Publish in the Claude and ChatGPT directories
+## Milestone 8 — Publish in the ChatGPT and Claude directories
 
-Anyone can add the deployed server by URL, so a listing is optional. It needs the finished features and README first.
+Anyone can add the deployed server by URL, so a listing is optional. It needs the finished features and README first. Publish to ChatGPT first, where the board plays on phones with no approval prompts, then to Claude, then consider other ecosystems.
 
-- [ ] Read the full, current submission rules of both directories and turn them into a checklist here, including any pages they require, such as a privacy policy.
 - [ ] Confirm that every tool returns meaningful text content alongside the board, as the MCP Apps specification requires.
-- [ ] Prepare the listing materials, such as screenshots, and submit to both directories.
+- [ ] Publish in the ChatGPT app directory.
+  - [ ] Read the full, current submission rules and turn them into a checklist here, including any pages they require, such as a privacy policy, and any metadata they ask for.
+  - [ ] Prepare the listing materials, such as screenshots, and submit.
+- [ ] Publish in the Claude directory.
+  - [ ] Read the full, current submission rules and add what the ChatGPT checklist does not already cover.
+  - [ ] Prepare the listing materials and submit.
+- [ ] Consider other ecosystems once both submissions are in, such as the official MCP Registry and other hosts that support MCP Apps, like VS Code.
 - [ ] Then keep the project maintained and start the analysis project.
 
 ## Working with Codex
