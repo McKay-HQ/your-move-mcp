@@ -13,12 +13,15 @@ services:
     image: mongo:8
     volumes:
       - mongo-data:/data/db
+    # Checked every second while starting, so the server and tests wait only until MongoDB answers.
+    # After that, once a day: nothing reads the status later, and each check adds a connection to the log.
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
-      interval: 5s
+      start_period: 60s
+      start_interval: 1s
+      interval: 24h
       timeout: 5s
-      retries: 10
-      start_period: 10s
+      retries: 3
 
   chess:
     image: your-move-mcp
