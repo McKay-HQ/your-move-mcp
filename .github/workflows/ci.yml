@@ -20,8 +20,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Name the board explicitly: the test image copies the built board, and older Compose versions do not add it.
+      - name: Build the board and the test image
+        run: |
+          docker compose version
+          docker compose build board test
       - name: Run the server tests against MongoDB
-        run: docker compose run --rm --build test
+        run: docker compose run --rm test
       - name: Stop MongoDB
         if: always()
         run: docker compose down --volumes
@@ -43,8 +48,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build the runtime image
-        run: docker compose build chess
+      - name: Build the board and the runtime image
+        run: docker compose build board chess
       # Trivy runs from its own image, so no third-party action sees the workspace. Update its version by hand.
       - name: Fail on fixable high or critical vulnerabilities
         run: >-
