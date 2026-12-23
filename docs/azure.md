@@ -39,13 +39,13 @@ az identity show --resource-group your-move --name your-move-deploy --query clie
 
 ## 3. Give GitHub the IDs, the database password and the alert address
 
-On the host, with the IDs from steps 1 and 2. None of the IDs are secrets. The password is generated and stored without being shown; if you ever need it, generate a new one and redeploy.
+On the host, with the IDs from steps 1 and 2. None of the IDs are secrets. The alert address is a secret only so it stays off the public repo page. The password is generated and stored without being shown; if you ever need it, generate a new one and redeploy.
 
 ```sh
 gh variable set AZURE_SUBSCRIPTION_ID --body "<subscription>"
 gh variable set AZURE_TENANT_ID --body "<tenant>"
 gh variable set AZURE_CLIENT_ID --body "<clientId>"
-gh variable set ALERT_EMAIL --body "<your email>"
+gh secret set ALERT_EMAIL --body "<your email>"
 openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 32 | gh secret set DATABASE_PASSWORD
 ```
 

@@ -56,7 +56,7 @@ jobs:
       - name: Deploy the infrastructure and the new image
         env:
           DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
-          ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
         run: |
           url=$(az deployment group create --resource-group "$RESOURCE_GROUP" --name "deploy-${COMMIT::12}" \
             --parameters infra/main.bicepparam --query properties.outputs.url.value --output tsv)
