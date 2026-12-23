@@ -1,5 +1,7 @@
 """Test game operations through the shared service, storing games in the real test database."""
 
+from datetime import datetime, timedelta, timezone
+
 import chess
 from pymongo.asynchronous.collection import AsyncCollection
 
@@ -55,6 +57,19 @@ class GameServiceTests(MongoTestCase):
     async def asyncSetUp(self) -> None:
         await super().asyncSetUp()
         self.service = GameService(MongoGameRepository(self.games))
+
+    async def test_game_creation_is_limited_per_minute_for_all_players_together(self) -> None:
+        limited = GameService(MongoGameRepository(self.games), games_per_minute=2)
+        for _ in range(2):
+            self.assertNotIn("error", await limited.start_game())
+
+        refused = await limited.start_game()
+        self.assertEqual(refused["error"]["code"], "too_many_games")
+        self.assertEqual(await self.games.count_documents({}), 2)
+
+        a_minute_ago = datetime.now(timezone.utc) - timedelta(minutes=1, seconds=1)
+        await self.games.update_many({}, {"$set": {"created_at": a_minute_ago}})
+        self.assertNotIn("error", await limited.start_game())
 
     async def test_services_sharing_the_database_play_the_same_game(self) -> None:
         # Hosts such as Claude Desktop send the model's calls and the board's calls to separate server processes.

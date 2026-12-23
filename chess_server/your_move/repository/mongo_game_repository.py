@@ -24,6 +24,7 @@ class MongoGameRepository(GameRepository):
 
     def __init__(self, games: AsyncCollection) -> None:
         self._games = games
+        self._indexes_ready = False
 
     @classmethod
     def connect(cls, uri: str) -> "MongoGameRepository":
@@ -37,7 +38,8 @@ class MongoGameRepository(GameRepository):
 
     async def create(self, game: Game) -> None:
         with self._hiding_database_errors():
-            await self._games.insert_one(GameDocumentMapper.to_document(game.to_record(), self._now()))
+            await self._ensure_indexes()
+            await self._games.insert_one(GameDocumentMapper.to_new_document(game.to_record(), self._now()))
 
     async def find_by_id(self, game_id: str) -> Game | None:
         with self._hiding_database_errors():
@@ -54,6 +56,21 @@ class MongoGameRepository(GameRepository):
             result = await self._games.update_one({"_id": record.game_id, "version": record.version}, {"$set": document})
         if result.matched_count == 0:
             raise StaleGameError(record.game_id)
+
+    async def count_created_since(self, cutoff: datetime) -> int:
+        with self._hiding_database_errors():
+            await self._ensure_indexes()
+            return await self._games.count_documents({"created_at": {"$gte": cutoff}})
+
+    async def _ensure_indexes(self) -> None:
+        """Create the indexes once per process, on first use: the async client must be used on the server's event loop.
+
+        Creating an index that already exists does nothing, so every process can do it.
+        """
+        if self._indexes_ready:
+            return
+        await self._games.create_index("created_at")
+        self._indexes_ready = True
 
     @staticmethod
     @contextmanager

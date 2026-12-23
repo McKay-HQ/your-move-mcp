@@ -1,7 +1,7 @@
 """Test storing games in MongoDB, against the real database."""
 
 import asyncio
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import re
 
 from pymongo import AsyncMongoClient
@@ -48,7 +48,7 @@ class MongoGameRepositoryTests(MongoTestCase):
         document = await self.games.find_one({"_id": game.game_id})
 
         self.assertEqual(
-            set(document), {"_id", "initial_fen", "moves", "resigned", "started", "version", "updated_at"}
+            set(document), {"_id", "initial_fen", "moves", "resigned", "started", "version", "updated_at", "created_at"}
         )
         self.assertEqual((document["moves"], document["resigned"], document["version"]), ([], None, 0))
         self.assertIsInstance(document["started"], datetime)
@@ -61,6 +61,18 @@ class MongoGameRepositoryTests(MongoTestCase):
         game = await self._create_game()
         with self.assertRaises(GameStorageError), self.assertLogs(level="ERROR"):
             await self.repository.create(Game(game.game_id))
+
+    async def test_creation_time_is_kept_by_saves_and_counted(self) -> None:
+        before = datetime.now(timezone.utc) - timedelta(seconds=1)
+        game_id = (await self._create_game()).game_id
+        created_at = (await self.games.find_one({"_id": game_id}))["created_at"]
+        loaded = await self.repository.find_by_id(game_id)
+        loaded.make_move("e2e4")
+        await self.repository.save(loaded)
+
+        self.assertEqual((await self.games.find_one({"_id": game_id}))["created_at"], created_at)
+        self.assertEqual(await self.repository.count_created_since(before), 1)
+        self.assertEqual(await self.repository.count_created_since(datetime.now(timezone.utc) + timedelta(seconds=1)), 0)
 
     async def test_save_stores_the_change_and_advances_the_version(self) -> None:
         game_id = (await self._create_game()).game_id
