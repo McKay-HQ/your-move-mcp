@@ -16,13 +16,19 @@ class SettingsTests(unittest.TestCase):
 
     def test_defaults_run_locally_over_stdio(self) -> None:
         settings = self.load(TRANSPORT="", PUBLIC_HOST="", AUTH0_DOMAIN="tenant.us.auth0.com")
-        self.assertEqual((settings.transport, settings.bind_host, settings.public_host), ("stdio", "127.0.0.1", None))
+        self.assertEqual((settings.transport, settings.bind_host, settings.public_hosts), ("stdio", "127.0.0.1", ()))
         self.assertEqual(settings.transport_security().allowed_hosts, LOCAL_HOSTS)
 
     def test_public_host_is_allowed_next_to_local_hosts(self) -> None:
         security = self.load(PUBLIC_HOST="chess.example").transport_security()
         self.assertEqual(security.allowed_hosts, [*LOCAL_HOSTS, "chess.example"])
         self.assertIn("https://chess.example", security.allowed_origins)
+
+    def test_public_host_takes_a_comma_separated_list(self) -> None:
+        security = self.load(PUBLIC_HOST="chess.example, play.example,").transport_security()
+        self.assertEqual(security.allowed_hosts, [*LOCAL_HOSTS, "chess.example", "play.example"])
+        self.assertIn("https://chess.example", security.allowed_origins)
+        self.assertIn("https://play.example", security.allowed_origins)
 
     def test_repr_leaves_out_the_database_uri(self) -> None:
         settings = self.load(MONGODB_URI="mongodb://player:hunter2@mongo:27017/your_move")
