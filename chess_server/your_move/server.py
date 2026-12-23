@@ -1,43 +1,24 @@
 """Define the MCP tools and board resource, and wire the server together."""
 
 import hashlib
-import os
 from pathlib import Path
 from typing import Literal
 
 from mcp.server.fastmcp import FastMCP
-from mcp.server.transport_security import TransportSecuritySettings
 
+from your_move.config.settings import Settings
 from your_move.repository.mongo_game_repository import MongoGameRepository
 from your_move.service.game_service import GameService
 
-
-def transport_security() -> TransportSecuritySettings:
-    """Allow local hosts plus an optional public tunnel host for Streamable HTTP."""
-    allowed_hosts = ["127.0.0.1", "127.0.0.1:*", "localhost", "localhost:*"]
-    allowed_origins = ["http://127.0.0.1:*", "http://localhost:*"]
-    public_host = os.environ.get("CHESS_MCP_PUBLIC_HOST", "").strip()
-    if any(char in public_host for char in ":/"):
-        raise SystemExit(
-            f"CHESS_MCP_PUBLIC_HOST must be a bare hostname such as foo.ngrok-free.app, got {public_host!r}."
-        )
-    if public_host:
-        allowed_hosts.append(public_host)
-        allowed_origins.append(f"https://{public_host}")
-    return TransportSecuritySettings(
-        enable_dns_rebinding_protection=True,
-        allowed_hosts=allowed_hosts,
-        allowed_origins=allowed_origins,
-    )
-
-
+settings = Settings.load()
 mcp = FastMCP(
     "Your Move",
+    host=settings.bind_host,
     json_response=True,
     stateless_http=True,
-    transport_security=transport_security(),
+    transport_security=settings.transport_security(),
 )
-game_service = GameService(MongoGameRepository.from_env())
+game_service = GameService(MongoGameRepository.connect(settings.mongodb_uri))
 BOARD_HTML = Path(__file__).parent / "board" / "board.html"
 # Hosts such as claude.ai cache the view by URI, so a content hash in the URI makes them load a changed board.
 BOARD_URI = f"ui://your-move/board-{hashlib.sha256(BOARD_HTML.read_bytes()).hexdigest()[:8]}.html"

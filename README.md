@@ -57,7 +57,7 @@ For live acceptance, ask a model in the MCP host to start a game, play Black, an
 
 ## Try a remote MCP connection with ngrok
 
-Install the ngrok agent on the Docker host, configure your account authtoken locally, and copy your assigned HTTPS domain from the ngrok dashboard. In `.env`, set `CHESS_MCP_PUBLIC_HOST` to that domain, the hostname alone, then start the server.
+Install the ngrok agent on the Docker host, configure your account authtoken locally, and copy your assigned HTTPS domain from the ngrok dashboard. In `.env`, set `PUBLIC_HOST` to that domain, the hostname alone, then start the server.
 
 ```sh
 docker compose up --build

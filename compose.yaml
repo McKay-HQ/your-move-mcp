@@ -27,13 +27,14 @@ services:
       target: runtime
       additional_contexts:
         board: service:board
-    command: ["python", "-m", "your_move", "--transport", "streamable-http", "--host", "0.0.0.0"]
     ports:
       - "127.0.0.1:8000:8000"
     env_file:
       - path: .env
         required: false
     environment:
+      TRANSPORT: streamable-http
+      BIND_HOST: 0.0.0.0
       MONGODB_URI: mongodb://mongo:27017/your_move
     depends_on:
       mongo:

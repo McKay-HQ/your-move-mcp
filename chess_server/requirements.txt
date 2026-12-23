@@ -1,3 +1,4 @@
 python-chess>=1.999
 mcp>=1.30,<2
 pymongo>=4.10,<5
+pydantic-settings>=2.6,<3
