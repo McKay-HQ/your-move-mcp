@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import logging
 from uuid import uuid4
 
@@ -18,9 +18,15 @@ from your_move.repository.stale_game_error import StaleGameError
 
 _logger = logging.getLogger(__name__)
 
+# MongoDB deletes a game this long after it was last written. Its cleanup runs about once a minute.
+IDLE_GAME_LIFETIME = timedelta(days=7)
+
 
 class MongoGameRepository(GameRepository):
-    """Keep each game as one document in the games collection, described in GameDocumentMapper."""
+    """Keep each game as one document in the games collection, described in GameDocumentMapper.
+
+    A game not written for IDLE_GAME_LIFETIME is deleted by MongoDB, so the open demo does not keep games forever.
+    """
 
     def __init__(self, games: AsyncCollection) -> None:
         self._games = games
@@ -70,6 +76,7 @@ class MongoGameRepository(GameRepository):
         if self._indexes_ready:
             return
         await self._games.create_index("created_at")
+        await self._games.create_index("updated_at", expireAfterSeconds=int(IDLE_GAME_LIFETIME.total_seconds()))
         self._indexes_ready = True
 
     @staticmethod

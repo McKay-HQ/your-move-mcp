@@ -74,6 +74,14 @@ class MongoGameRepositoryTests(MongoTestCase):
         self.assertEqual(await self.repository.count_created_since(before), 1)
         self.assertEqual(await self.repository.count_created_since(datetime.now(timezone.utc) + timedelta(seconds=1)), 0)
 
+    async def test_games_idle_for_a_week_are_set_to_expire(self) -> None:
+        await self._create_game()
+
+        indexes = await self.games.index_information()
+
+        expiring = {index["key"][0][0]: index["expireAfterSeconds"] for index in indexes.values() if "expireAfterSeconds" in index}
+        self.assertEqual(expiring, {"updated_at": 7 * 24 * 60 * 60})
+
     async def test_save_stores_the_change_and_advances_the_version(self) -> None:
         game_id = (await self._create_game()).game_id
         loaded = await self.repository.find_by_id(game_id)
