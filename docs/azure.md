@@ -22,6 +22,8 @@ az account show --query "{subscription: id, tenant: tenantId}"
 
 Still in the container. The identity can deploy only to the `your-move` resource group, and only from `main` of this repository.
 
+GitHub names the repository in its OIDC subject by owner and repository ID as well as by name, so a new repository that reuses the name cannot deploy. For a fork, replace both IDs with the ones `gh api repos/<owner>/<repo> --jq '"\(.owner.id) \(.id)"'` prints on the host.
+
 ```sh
 for provider in Microsoft.App Microsoft.OperationalInsights Microsoft.DocumentDB Microsoft.Consumption Microsoft.ManagedIdentity; do
   az provider register --namespace "$provider"
@@ -29,7 +31,7 @@ done
 az group create --name your-move --location eastus
 az identity create --resource-group your-move --name your-move-deploy
 az identity federated-credential create --resource-group your-move --identity-name your-move-deploy --name github-main \
-  --issuer https://token.actions.githubusercontent.com --subject repo:McKay-HQ/your-move-mcp:ref:refs/heads/main \
+  --issuer https://token.actions.githubusercontent.com --subject repo:McKay-HQ@344117873/your-move-mcp@1475742556:ref:refs/heads/main \
   --audiences api://AzureADTokenExchange
 az role assignment create --role Contributor --assignee-principal-type ServicePrincipal \
   --assignee-object-id "$(az identity show --resource-group your-move --name your-move-deploy --query principalId --output tsv)" \
