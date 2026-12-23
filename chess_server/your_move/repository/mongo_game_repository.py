@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import logging
 from uuid import uuid4
 
@@ -18,12 +18,19 @@ from your_move.repository.stale_game_error import StaleGameError
 
 _logger = logging.getLogger(__name__)
 
+# MongoDB deletes a game this long after it was last written. Its cleanup runs about once a minute.
+IDLE_GAME_LIFETIME = timedelta(days=7)
+
 
 class MongoGameRepository(GameRepository):
-    """Keep each game as one document in the games collection, described in GameDocumentMapper."""
+    """Keep each game as one document in the games collection, described in GameDocumentMapper.
+
+    A game not written for IDLE_GAME_LIFETIME is deleted by MongoDB, so the open demo does not keep games forever.
+    """
 
     def __init__(self, games: AsyncCollection) -> None:
         self._games = games
+        self._indexes_ready = False
 
     @classmethod
     def connect(cls, uri: str) -> "MongoGameRepository":
@@ -37,7 +44,8 @@ class MongoGameRepository(GameRepository):
 
     async def create(self, game: Game) -> None:
         with self._hiding_database_errors():
-            await self._games.insert_one(GameDocumentMapper.to_document(game.to_record(), self._now()))
+            await self._ensure_indexes()
+            await self._games.insert_one(GameDocumentMapper.to_new_document(game.to_record(), self._now()))
 
     async def find_by_id(self, game_id: str) -> Game | None:
         with self._hiding_database_errors():
@@ -54,6 +62,22 @@ class MongoGameRepository(GameRepository):
             result = await self._games.update_one({"_id": record.game_id, "version": record.version}, {"$set": document})
         if result.matched_count == 0:
             raise StaleGameError(record.game_id)
+
+    async def count_created_since(self, cutoff: datetime) -> int:
+        with self._hiding_database_errors():
+            await self._ensure_indexes()
+            return await self._games.count_documents({"created_at": {"$gte": cutoff}})
+
+    async def _ensure_indexes(self) -> None:
+        """Create the indexes once per process, on first use: the async client must be used on the server's event loop.
+
+        Creating an index that already exists does nothing, so every process can do it.
+        """
+        if self._indexes_ready:
+            return
+        await self._games.create_index("created_at")
+        await self._games.create_index("updated_at", expireAfterSeconds=int(IDLE_GAME_LIFETIME.total_seconds()))
+        self._indexes_ready = True
 
     @staticmethod
     @contextmanager

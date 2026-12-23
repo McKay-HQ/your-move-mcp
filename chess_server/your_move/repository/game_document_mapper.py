@@ -18,6 +18,7 @@ class GameDocumentMapper:
         started      date      the day the game started, stored as midnight UTC
         version      int       incremented on every save, to detect a save based on an older version
         updated_at   date      when the game was last written, in UTC
+        created_at   date      when the game was created, in UTC; written once and never changed by a save
     """
 
     @staticmethod
@@ -31,6 +32,11 @@ class GameDocumentMapper:
             "version": record.version,
             "updated_at": updated_at,
         }
+
+    @staticmethod
+    def to_new_document(record: GameRecord, now: datetime) -> dict[str, Any]:
+        """The document for a game being created: as to_document, plus its creation time."""
+        return {**GameDocumentMapper.to_document(record, now), "created_at": now}
 
     @staticmethod
     def to_record(document: dict[str, Any]) -> GameRecord:

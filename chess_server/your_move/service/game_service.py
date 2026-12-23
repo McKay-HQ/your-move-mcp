@@ -1,6 +1,7 @@
 """Play chess games for client adapters, loading and saving them through a repository."""
 
 from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
 
 import chess
 
@@ -12,14 +13,19 @@ from your_move.repository.stale_game_error import StaleGameError
 class GameService:
     """Provide structured game responses for client adapters."""
 
-    def __init__(self, repository: GameRepository) -> None:
+    def __init__(self, repository: GameRepository, games_per_minute: int = 30) -> None:
+        """games_per_minute caps the games created by all players together, so the open demo cannot be flooded."""
         self._repository = repository
+        self._games_per_minute = games_per_minute
 
     async def start_game(self, fen: str | None = None) -> dict[str, object]:
         try:
             game = Game(self._repository.next_id(), fen)
         except ValueError as exc:
             return {"error": {"code": "invalid_fen", "message": f"{exc} Pass a legal FEN, or none for the standard start."}}
+        if await self._too_many_recent_games():
+            message = "Too many games were started in the last minute. Try again in a minute."
+            return {"error": {"code": "too_many_games", "message": message}}
         await self._repository.create(game)
         return self._game_state(game)
 
@@ -64,6 +70,10 @@ class GameService:
         except StaleGameError:
             return await self._stale_game(game_id)
         return self._game_state(game)
+
+    async def _too_many_recent_games(self) -> bool:
+        cutoff = datetime.now(timezone.utc) - timedelta(minutes=1)
+        return await self._repository.count_created_since(cutoff) >= self._games_per_minute
 
     async def _stale_game(self, game_id: str) -> dict[str, object]:
         """Report that the game changed since the client last saw it, with the position as it now stands."""

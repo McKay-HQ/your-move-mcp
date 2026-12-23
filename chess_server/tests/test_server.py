@@ -1,6 +1,7 @@
 """Exercise the chess tools over stdio and Streamable HTTP."""
 
 from contextlib import asynccontextmanager
+import json
 import os
 import subprocess
 import sys
@@ -10,7 +11,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import get_default_environment, stdio_client
 from starlette.testclient import TestClient
 
-from your_move.server import mcp
+from your_move.server import MAX_REQUEST_BYTES, http_app
 
 
 @asynccontextmanager
@@ -101,40 +102,56 @@ class MCPServerTests(unittest.IsolatedAsyncioTestCase):
 
 
 class MCPHTTPTests(unittest.TestCase):
+    """Call the HTTP app as served, through one client: the SDK runs its session manager only once per server."""
+
+    HEADERS = {"Accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-06-18"}
+    client: TestClient
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.client = TestClient(http_app(), base_url="http://localhost")
+        cls.client.__enter__()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.client.__exit__(None, None, None)
+
+    def rpc(self, method: str, params: dict | None = None) -> dict:
+        response = self.client.post(
+            "/mcp", headers=self.HEADERS, json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()["result"]
+
     def test_http_tools_share_game_state_across_requests(self) -> None:
-        headers = {"Accept": "application/json, text/event-stream"}
-        with TestClient(mcp.streamable_http_app(), base_url="http://localhost") as client:
-            def rpc(method, params=None):
-                response = client.post(
-                    "/mcp", headers=headers,
-                    json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}},
-                )
-                self.assertEqual(response.status_code, 200, response.text)
-                return response.json()["result"]
+        init = self.rpc("initialize", {
+            "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "chess-test", "version": "1"},
+        })
+        self.assertEqual(init["protocolVersion"], "2025-06-18")
+        tools = self.rpc("tools/list")["tools"]
+        self.assertEqual({tool["name"] for tool in tools}, {"start_game", "get_game", "make_move", "get_pgn", "resign", "show_board"})
 
-            init = rpc("initialize", {
-                "protocolVersion": "2025-06-18", "capabilities": {},
-                "clientInfo": {"name": "chess-test", "version": "1"},
-            })
-            headers["MCP-Protocol-Version"] = init["protocolVersion"]
-            tools = rpc("tools/list")["tools"]
-            self.assertEqual({tool["name"] for tool in tools}, {"start_game", "get_game", "make_move", "get_pgn", "resign", "show_board"})
+        game_id = self.rpc("tools/call", {"name": "start_game"})["structuredContent"]["game_id"]
+        move = self.rpc("tools/call", {"name": "make_move", "arguments": {"game_id": game_id, "uci": "e2e4"}})["structuredContent"]
+        current = self.rpc("tools/call", {"name": "get_game", "arguments": {"game_id": game_id}})["structuredContent"]
+        self.assertEqual(current, move)
+        self.assertEqual(current["history"], ["e4"])
 
-            initial = rpc("tools/call", {"name": "start_game"})["structuredContent"]
-            game_id = initial["game_id"]
-            move = rpc("tools/call", {
-                "name": "make_move", "arguments": {"game_id": game_id, "uci": "e2e4"},
-            })["structuredContent"]
-            current = rpc("tools/call", {
-                "name": "get_game", "arguments": {"game_id": game_id},
-            })["structuredContent"]
-            self.assertEqual(current, move)
-            self.assertEqual(current["history"], ["e4"])
+    def test_requests_from_other_origins_are_refused(self) -> None:
+        rejected = self.client.post("/mcp", json={}, headers={**self.HEADERS, "Origin": "https://untrusted.example"})
+        self.assertEqual(rejected.status_code, 403)
 
-            rejected = client.post(
-                "/mcp", json={}, headers={**headers, "Origin": "https://untrusted.example"},
-            )
-            self.assertEqual(rejected.status_code, 403)
+    def test_oversized_bodies_are_refused_before_they_are_read(self) -> None:
+        padding = "x" * MAX_REQUEST_BYTES
+        body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                           "params": {"name": "get_game", "arguments": {"game_id": padding}}}).encode()
+        declared = self.client.post("/mcp", content=body, headers={**self.HEADERS, "Content-Type": "application/json"})
+        chunked = self.client.post("/mcp", content=iter([body[:1000], body[1000:]]),
+                                   headers={**self.HEADERS, "Content-Type": "application/json"})
+        for name, response in (("declared length", declared), ("chunked", chunked)):
+            with self.subTest(name):
+                self.assertEqual(response.status_code, 413)
+        self.rpc("tools/list")
 
 
 class StartupTests(unittest.TestCase):

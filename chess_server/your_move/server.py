@@ -5,10 +5,15 @@ from pathlib import Path
 from typing import Literal
 
 from mcp.server.fastmcp import FastMCP
+from starlette.types import ASGIApp
 
 from your_move.config.settings import Settings
 from your_move.repository.mongo_game_repository import MongoGameRepository
 from your_move.service.game_service import GameService
+from your_move.transport.request_size_limit import RequestSizeLimit
+
+# Real requests are well under 1 KiB: a move, or a FEN to start from.
+MAX_REQUEST_BYTES = 64 * 1024
 
 settings = Settings.load()
 mcp = FastMCP(
@@ -22,6 +27,11 @@ game_service = GameService(MongoGameRepository.connect(settings.mongodb_uri))
 BOARD_HTML = Path(__file__).parent / "board" / "board.html"
 # Hosts such as claude.ai cache the view by URI, so a content hash in the URI makes them load a changed board.
 BOARD_URI = f"ui://your-move/board-{hashlib.sha256(BOARD_HTML.read_bytes()).hexdigest()[:8]}.html"
+
+
+def http_app() -> ASGIApp:
+    """The Streamable HTTP app, refusing request bodies over MAX_REQUEST_BYTES. Build it once per server."""
+    return RequestSizeLimit(mcp.streamable_http_app(), MAX_REQUEST_BYTES)
 
 
 @mcp.tool()

@@ -1,6 +1,7 @@
 """Keep games between tool calls, where every server process can load them."""
 
 from abc import ABC, abstractmethod
+from datetime import datetime
 
 from your_move.model.game import Game
 
@@ -23,6 +24,10 @@ class GameRepository(ABC):
     @abstractmethod
     async def find_by_id(self, game_id: str) -> Game | None:
         """Load a game, or return None if there is no game with that ID."""
+
+    @abstractmethod
+    async def count_created_since(self, cutoff: datetime) -> int:
+        """Count the games created at or after cutoff, a time in UTC."""
 
     @abstractmethod
     async def save(self, game: Game) -> None:
