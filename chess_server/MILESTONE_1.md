@@ -52,7 +52,7 @@ The `result` marker is `*` while the game is ongoing, `1-0` for a White win, `0-
 - [x] Connect a live external model through an MCP-compatible host, play a game, and confirm it stops submitting moves after the server reports game end. Claude Desktop on Windows (Microsoft Store install) connected over stdio using the README's Docker command. An illegal move was rejected and play continued. A second game, 1. f3 e5 2. g4 Qh4#, ended with `is_over: true`, `termination: "checkmate"`, `result: "0-1"`, and no legal moves, and Claude made no further moves. The Store install reads its config from `%LOCALAPPDATA%\Claude-Data\claude_pzs8sxrjxfjjc\claude_desktop_config.json`.
 - [x] Add a `resign` tool so a game can end without checkmate. A resignation reports `termination: "resignation"`, the other side's win, and no legal moves, and later moves and resignations return `game_over`. All 18 tests passed in the runtime image with `chess/` mounted. In Claude Desktop, White resigned a new game before any moves. The response and a later `get_game` both showed `termination: "resignation"`, `result: "0-1"`, and no legal moves.
 
-See the [README](../README.md) for client setup and a reproducible tool sequence.
+See [Play on the board in Claude Desktop](../docs/claude-desktop.md) for client setup and [Try the tools without the board](../docs/tools.md) for a reproducible tool sequence.
 
 ## Resume after reopening the container
 
