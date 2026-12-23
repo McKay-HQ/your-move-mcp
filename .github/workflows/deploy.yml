@@ -1,0 +1,72 @@
+name: Deploy
+
+# Deploys main to Azure once CI has passed on it, or on demand. docs/azure.md describes the one-time setup it needs.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Azure
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    env:
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+      RESOURCE_GROUP: your-move
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+
+      - name: Build the runtime image
+        run: docker compose build board chess
+
+      - name: Push the image to GitHub Container Registry
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:${COMMIT}"
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker tag your-move-mcp "$image"
+          docker push "$image"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+
+      # Signs in with a short-lived token through OIDC: the repository stores no Azure credentials.
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy the infrastructure and the new image
+        env:
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+        run: |
+          url=$(az deployment group create --resource-group "$RESOURCE_GROUP" --name "deploy-${COMMIT::12}" \
+            --parameters infra/main.bicepparam --query properties.outputs.url.value --output tsv)
+          echo "MCP_URL=$url" >> "$GITHUB_ENV"
+          echo "Deployed ${COMMIT::12} to $url" >> "$GITHUB_STEP_SUMMARY"
+
+      # The app may be scaled to zero, so allow time for it to start.
+      - name: Check that the server answers
+        run: >-
+          curl --fail --silent --show-error --retry 10 --retry-delay 6 --retry-all-errors --max-time 30
+          --request POST "$MCP_URL"
+          --header 'Content-Type: application/json' --header 'Accept: application/json, text/event-stream'
+          --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"deploy-check","version":"1"}}}'
