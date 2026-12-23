@@ -66,6 +66,6 @@ The run's summary shows the MCP URL. Add it to claude.ai or ChatGPT as a custom 
 
 ## Security notes
 
-- The workflow signs in with a short-lived OIDC token, so the repository stores no Azure credentials. The database password is the one stored secret.
+- The workflow signs in with a short-lived OIDC token, so the repository stores no Azure credentials. The database password and alert address are the only stored secrets.
 - DocumentDB gives database users cluster-wide roles only, so access cannot be narrowed to the games collection. The cluster holds nothing but this app's games.
 - The Consumption plan has no fixed outbound address, so the cluster's firewall allows Azure services. The password protects it.
