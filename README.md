@@ -17,6 +17,7 @@ Without a `.env` file, the server defaults to `http://127.0.0.1:8000/mcp`
 - [Claude Desktop](docs/claude-desktop.md) starts the server over stdio and shows the board with no tunnel.
 - [Web hosts](docs/remote-access.md) such as claude.ai and ChatGPT need a tunnel to connect to localhost.
 - [Try the tools without the board](docs/tools.md) walks through the MCP tools step by step.
+- [Deploy to Azure](docs/azure.md) covers the one-time setup for the deploy workflow.
 
 ## Run the tests
 
