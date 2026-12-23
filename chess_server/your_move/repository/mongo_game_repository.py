@@ -4,12 +4,11 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import logging
-import os
 from uuid import uuid4
 
 from pymongo import MongoClient
 from pymongo.collection import Collection
-from pymongo.errors import ConfigurationError, PyMongoError
+from pymongo.errors import PyMongoError
 
 from your_move.model.game import Game
 from your_move.repository.game_document_mapper import GameDocumentMapper
@@ -27,17 +26,10 @@ class MongoGameRepository(GameRepository):
         self._games = games
 
     @classmethod
-    def from_env(cls) -> "MongoGameRepository":
-        """Connect to the database named in MONGODB_URI, such as mongodb://mongo:27017/your_move."""
-        uri = os.environ.get("MONGODB_URI", "").strip()
-        if not uri:
-            raise SystemExit("Set MONGODB_URI to the MongoDB database for games, such as mongodb://mongo:27017/your_move.")
+    def connect(cls, uri: str) -> "MongoGameRepository":
+        """Use the database the URI names, such as mongodb://mongo:27017/your_move. The client connects on first use."""
         client = MongoClient(uri, serverSelectionTimeoutMS=5000)
-        try:
-            database = client.get_default_database()
-        except ConfigurationError:
-            raise SystemExit("MONGODB_URI must name a database, such as mongodb://mongo:27017/your_move.") from None
-        return cls(database.games)
+        return cls(client.get_default_database().games)
 
     def next_id(self) -> str:
         """Return a random UUID in hex: 122 random bits, so IDs cannot be guessed or enumerated."""

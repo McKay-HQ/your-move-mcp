@@ -137,14 +137,15 @@ class MCPHTTPTests(unittest.TestCase):
             self.assertEqual(rejected.status_code, 403)
 
 
-class PublicHostTests(unittest.TestCase):
-    def test_rejects_public_host_that_is_not_a_bare_hostname(self) -> None:
-        for value in ("https://foo.ngrok-free.app", "foo.ngrok-free.app/", "foo.ngrok-free.app:443"):
+class StartupTests(unittest.TestCase):
+    def test_bad_settings_stop_the_server_before_it_starts(self) -> None:
+        for value in ("https://chess.example", "chess.example/", "chess.example:443"):
             with self.subTest(value=value):
                 server = subprocess.run(
                     [sys.executable, "-m", "your_move"],
-                    env={**os.environ, "CHESS_MCP_PUBLIC_HOST": value},
+                    env={**os.environ, "PUBLIC_HOST": value},
                     stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30,
                 )
                 self.assertNotEqual(server.returncode, 0)
-                self.assertIn("must be a bare hostname", server.stderr)
+                self.assertIn("PUBLIC_HOST: must be a bare hostname", server.stderr)
+                self.assertNotIn(value, server.stderr)
