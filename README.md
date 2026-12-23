@@ -1,8 +1,18 @@
 # Your Move MCP
 
-Your Move MCP App exposes tools for playing a game of chess with an interactive board that renders in the chat. The server uses `python-chess` for move validation and persists games in MongoDB to ensure consistency.
+MCP App for playing a game of chess with an AI assistant directly in the chat with an interactive board.
 
-## Build and run
+Tested in ChatGPT and Claude.
+
+## Quickstart
+
+Add a custom plugin to the AI assistant:
+- `https://your-move.gentlemushroom-a295dd20.eastus.azurecontainerapps.io/mcp`
+- No Authentication
+
+[Claude/ChatGPT](docs/web-hosts.md) configuration guide
+
+## Build and Run Locally
 
 From the repository root, run:
 
@@ -12,9 +22,9 @@ docker compose up --build
 
 ## Configuration Options
 
-Without a `.env` file, the server defaults to `http://127.0.0.1:8000/mcp`
+The server defaults to `http://127.0.0.1:8000/mcp` unless `.env` defines a `PUBLIC_HOST`
 
-- [Claude Desktop](docs/claude-desktop.md) starts the server over stdio and shows the board with no tunnel.
+- [Claude Desktop](docs/claude-desktop.md) starts the server over stdio.
 - [Web hosts](docs/remote-access.md) such as claude.ai and ChatGPT need a tunnel to connect to localhost.
 - [Try the tools without the board](docs/tools.md) walks through the MCP tools step by step.
 - [Deploy to Azure](docs/azure.md) covers the one-time setup for the deploy workflow.

@@ -64,7 +64,7 @@ IMAGE=ghcr.io/mckay-hq/your-move-mcp:check DATABASE_PASSWORD=Check1234567890abcd
 
 Run **Deploy** from the repository's Actions tab, or `gh workflow run deploy.yml`. The first run takes about 15 minutes, mostly for the database. The first image push creates a private package, which Azure cannot pull: open the `your-move-mcp` package under the organization's **Packages**, set its visibility to public, and run the workflow again.
 
-The run's summary shows the MCP URL. Add it to claude.ai or ChatGPT as a custom connector with no sign-in, as in [Reach the server from a web host](remote-access.md), but with no tunnel.
+The run's summary shows the MCP URL. Add it to claude.ai or ChatGPT as a custom connector with no sign-in, as in [Claude and ChatGPT](web-hosts.md).
 
 ## Security notes
 
