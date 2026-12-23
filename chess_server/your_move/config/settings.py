@@ -1,12 +1,12 @@
 """Read the server's configuration from environment variables, once, at startup."""
 
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import Field, ValidationError, field_validator
 from pydantic_core import PydanticCustomError
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -18,7 +18,10 @@ class Settings(BaseSettings):
     bind_host: str = "127.0.0.1"
     # May hold a database password, so printing or logging the settings leaves it out.
     mongodb_uri: str = Field(repr=False)
-    public_host: str | None = None
+    # Comma-separated in the environment. NoDecode keeps pydantic-settings from expecting JSON.
+    public_hosts: Annotated[tuple[str, ...], NoDecode] = Field(
+        default=(), validate_default=False, validation_alias="PUBLIC_HOST"
+    )
 
     @classmethod
     def load(cls) -> "Settings":
@@ -30,24 +33,27 @@ class Settings(BaseSettings):
             raise SystemExit(f"The server cannot start because of its settings:\n{problems}") from None
 
     def transport_security(self) -> TransportSecuritySettings:
-        """Allow local hosts, plus the public host when one is set."""
+        """Allow local hosts, plus any public hosts."""
         allowed_hosts = ["127.0.0.1", "127.0.0.1:*", "localhost", "localhost:*"]
         allowed_origins = ["http://127.0.0.1:*", "http://localhost:*"]
-        if self.public_host:
-            allowed_hosts.append(self.public_host)
-            allowed_origins.append(f"https://{self.public_host}")
+        for host in self.public_hosts:
+            allowed_hosts.append(host)
+            allowed_origins.append(f"https://{host}")
         return TransportSecuritySettings(
             enable_dns_rebinding_protection=True,
             allowed_hosts=allowed_hosts,
             allowed_origins=allowed_origins,
         )
 
-    @field_validator("public_host")
+    @field_validator("public_hosts", mode="before")
     @classmethod
-    def _check_bare_hostname(cls, value: str | None) -> str | None:
-        if value is not None and any(char in value for char in ":/ "):
-            raise PydanticCustomError("bare_hostname", "must be a bare hostname, such as example.com")
-        return value
+    def _split_hostnames(cls, value: str) -> tuple[str, ...]:
+        hosts = tuple(host.strip() for host in value.split(",") if host.strip())
+        if any(char in host for host in hosts for char in ":/ "):
+            raise PydanticCustomError(
+                "bare_hostname", "must be a bare hostname, such as example.com, or a comma-separated list of them"
+            )
+        return hosts
 
     @field_validator("mongodb_uri")
     @classmethod

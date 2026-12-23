@@ -10,7 +10,9 @@ The server accepts requests only for local hostnames unless you name the public 
 PUBLIC_HOST=your-domain.example
 ```
 
-Start the server with `docker compose up --build`, then point the tunnel at `http://127.0.0.1:8000`. The MCP URL to register in a host is `https://PUBLIC_HOST/mcp`. A request for any other hostname gets `421 Misdirected Request`.
+To accept several hostnames, separate them with commas: `PUBLIC_HOST=your-domain.example,other-domain.example`.
+
+Start the server with `docker compose up --build`, then point the tunnel at `http://127.0.0.1:8000`. The MCP URL to register in a host is `https://your-domain.example/mcp`. A request for any other hostname gets `421 Misdirected Request`.
 
 Games are shared by game ID, and anyone who knows a game's ID can play it. Anyone with the tunnel URL can reach the server, so stop the tunnel when you finish testing.
 

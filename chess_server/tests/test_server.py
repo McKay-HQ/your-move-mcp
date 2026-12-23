@@ -156,7 +156,8 @@ class MCPHTTPTests(unittest.TestCase):
 
 class StartupTests(unittest.TestCase):
     def test_bad_settings_stop_the_server_before_it_starts(self) -> None:
-        for value in ("https://chess.example", "chess.example/", "chess.example:443"):
+        for value in ("https://chess.example", "chess.example/", "chess.example:443",
+                      "play.example,https://chess.example"):
             with self.subTest(value=value):
                 server = subprocess.run(
                     [sys.executable, "-m", "your_move"],

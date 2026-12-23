@@ -22,6 +22,7 @@ param monthlyBudget int = 5
 param budgetStartDate string
 
 var appName = 'your-move'
+var customDomain = 'yourmove.mckayhq.com'
 var databaseName = 'your_move'
 var databaseUser = 'yourmove'
 
@@ -48,6 +49,12 @@ resource environment 'Microsoft.App/managedEnvironments@2025-07-01' = {
       }
     }
   }
+}
+
+// Created in the portal, because Azure issues it only once the domain is on the app. Azure renews it.
+resource certificate 'Microsoft.App/managedEnvironments/managedCertificates@2025-07-01' existing = {
+  parent: environment
+  name: 'yourmove.mckayhq.com-your-mov-261223231836'
 }
 
 resource database 'Microsoft.DocumentDB/mongoClusters@2025-09-01' = {
@@ -99,6 +106,10 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
         targetPort: 8000
         transport: 'http'
         allowInsecure: false
+        // Listed here because a deploy drops any domain the template leaves out.
+        customDomains: [
+          { name: customDomain, certificateId: certificate.id, bindingType: 'SniEnabled' }
+        ]
       }
       secrets: [
         { name: 'mongodb-uri', value: mongodbUri }
@@ -117,8 +128,8 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
             { name: 'TRANSPORT', value: 'streamable-http' }
             { name: 'BIND_HOST', value: '0.0.0.0' }
             { name: 'MONGODB_URI', secretRef: 'mongodb-uri' }
-            // The app's own address, so the server accepts requests addressed to it.
-            { name: 'PUBLIC_HOST', value: '${appName}.${environment.properties.defaultDomain}' }
+            // The app's own address and its custom domain, so the server accepts requests addressed to either.
+            { name: 'PUBLIC_HOST', value: '${appName}.${environment.properties.defaultDomain},${customDomain}' }
           ]
         }
       ]
