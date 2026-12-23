@@ -3,24 +3,20 @@
 import os
 import unittest
 
-from pymongo import MongoClient
-from pymongo.collection import Collection
+from pymongo import AsyncMongoClient
+from pymongo.asynchronous.collection import AsyncCollection
 
 
-class MongoTestCase(unittest.TestCase):
-    """Connect once per test class and start every test with an empty games collection."""
+class MongoTestCase(unittest.IsolatedAsyncioTestCase):
+    """Connect for each test, on that test's event loop, and start it with an empty games collection."""
 
-    client: MongoClient
-    games: Collection
+    client: AsyncMongoClient
+    games: AsyncCollection
 
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.client = MongoClient(os.environ["MONGODB_URI"], serverSelectionTimeoutMS=5000)
-        cls.games = cls.client.get_default_database().games
+    async def asyncSetUp(self) -> None:
+        self.client = AsyncMongoClient(os.environ["MONGODB_URI"], serverSelectionTimeoutMS=5000)
+        self.games = self.client.get_default_database().games
+        await self.games.delete_many({})
 
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.client.close()
-
-    def setUp(self) -> None:
-        self.games.delete_many({})
+    async def asyncTearDown(self) -> None:
+        await self.client.close()

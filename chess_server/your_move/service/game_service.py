@@ -15,41 +15,41 @@ class GameService:
     def __init__(self, repository: GameRepository) -> None:
         self._repository = repository
 
-    def start_game(self, fen: str | None = None) -> dict[str, object]:
+    async def start_game(self, fen: str | None = None) -> dict[str, object]:
         try:
             game = Game(self._repository.next_id(), fen)
         except ValueError as exc:
             return {"error": {"code": "invalid_fen", "message": f"{exc} Pass a legal FEN, or none for the standard start."}}
-        self._repository.create(game)
+        await self._repository.create(game)
         return self._game_state(game)
 
-    def get_game(self, game_id: str) -> dict[str, object]:
-        game = self._repository.find_by_id(game_id)
+    async def get_game(self, game_id: str) -> dict[str, object]:
+        game = await self._repository.find_by_id(game_id)
         if game is None:
             return self._unknown_game(game_id)
         return self._game_state(game)
 
-    def get_pgn(self, game_id: str) -> dict[str, object]:
-        game = self._repository.find_by_id(game_id)
+    async def get_pgn(self, game_id: str) -> dict[str, object]:
+        game = await self._repository.find_by_id(game_id)
         if game is None:
             return self._unknown_game(game_id)
         return {"game_id": game_id, "pgn": game.get_pgn()}
 
-    def make_move(self, game_id: str, uci: str, moves_seen: int | None = None) -> dict[str, object]:
+    async def make_move(self, game_id: str, uci: str, moves_seen: int | None = None) -> dict[str, object]:
         """Play a move, unless moves_seen is given and differs from the number of moves played so far."""
-        return self._apply(game_id, lambda game: game.make_move(uci), "invalid_move", moves_seen)
+        return await self._apply(game_id, lambda game: game.make_move(uci), "invalid_move", moves_seen)
 
-    def resign(self, game_id: str, side: str) -> dict[str, object]:
-        return self._apply(game_id, lambda game: game.resign(side), "invalid_side")
+    async def resign(self, game_id: str, side: str) -> dict[str, object]:
+        return await self._apply(game_id, lambda game: game.resign(side), "invalid_side")
 
-    def _apply(
+    async def _apply(
         self, game_id: str, action: Callable[[Game], None], invalid_code: str, moves_seen: int | None = None
     ) -> dict[str, object]:
-        game = self._repository.find_by_id(game_id)
+        game = await self._repository.find_by_id(game_id)
         if game is None:
             return self._unknown_game(game_id)
         if moves_seen is not None and moves_seen != game.count_moves():
-            return self._stale_game(game_id)
+            return await self._stale_game(game_id)
         try:
             action(game)
         except ValueError as exc:
@@ -60,15 +60,15 @@ class GameService:
                 "error": {"code": code, "message": str(exc)},
             }
         try:
-            self._repository.save(game)
+            await self._repository.save(game)
         except StaleGameError:
-            return self._stale_game(game_id)
+            return await self._stale_game(game_id)
         return self._game_state(game)
 
-    def _stale_game(self, game_id: str) -> dict[str, object]:
+    async def _stale_game(self, game_id: str) -> dict[str, object]:
         """Report that the game changed since the client last saw it, with the position as it now stands."""
         message = "The game has changed since you last saw it. Look at the new position and try again."
-        return {**self.get_game(game_id), "error": {"code": "stale_game", "message": message}}
+        return {**await self.get_game(game_id), "error": {"code": "stale_game", "message": message}}
 
     @staticmethod
     def _unknown_game(game_id: str) -> dict[str, object]:

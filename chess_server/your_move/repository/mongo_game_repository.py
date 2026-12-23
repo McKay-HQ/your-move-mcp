@@ -6,8 +6,8 @@ from datetime import datetime, timezone
 import logging
 from uuid import uuid4
 
-from pymongo import MongoClient
-from pymongo.collection import Collection
+from pymongo import AsyncMongoClient
+from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.errors import PyMongoError
 
 from your_move.model.game import Game
@@ -22,36 +22,36 @@ _logger = logging.getLogger(__name__)
 class MongoGameRepository(GameRepository):
     """Keep each game as one document in the games collection, described in GameDocumentMapper."""
 
-    def __init__(self, games: Collection) -> None:
+    def __init__(self, games: AsyncCollection) -> None:
         self._games = games
 
     @classmethod
     def connect(cls, uri: str) -> "MongoGameRepository":
         """Use the database the URI names, such as mongodb://mongo:27017/your_move. The client connects on first use."""
-        client = MongoClient(uri, serverSelectionTimeoutMS=5000)
+        client = AsyncMongoClient(uri, serverSelectionTimeoutMS=5000)
         return cls(client.get_default_database().games)
 
     def next_id(self) -> str:
         """Return a random UUID in hex: 122 random bits, so IDs cannot be guessed or enumerated."""
         return uuid4().hex
 
-    def create(self, game: Game) -> None:
+    async def create(self, game: Game) -> None:
         with self._hiding_database_errors():
-            self._games.insert_one(GameDocumentMapper.to_document(game.to_record(), self._now()))
+            await self._games.insert_one(GameDocumentMapper.to_document(game.to_record(), self._now()))
 
-    def find_by_id(self, game_id: str) -> Game | None:
+    async def find_by_id(self, game_id: str) -> Game | None:
         with self._hiding_database_errors():
-            document = self._games.find_one({"_id": game_id})
+            document = await self._games.find_one({"_id": game_id})
         return Game.from_record(GameDocumentMapper.to_record(document)) if document is not None else None
 
-    def save(self, game: Game) -> None:
+    async def save(self, game: Game) -> None:
         """Update the game only if its stored version is still the one it was loaded with, then advance the version."""
         record = game.to_record()
         document = GameDocumentMapper.to_document(record, self._now())
         del document["_id"]
         document["version"] = record.version + 1
         with self._hiding_database_errors():
-            result = self._games.update_one({"_id": record.game_id, "version": record.version}, {"$set": document})
+            result = await self._games.update_one({"_id": record.game_id, "version": record.version}, {"$set": document})
         if result.matched_count == 0:
             raise StaleGameError(record.game_id)
 
