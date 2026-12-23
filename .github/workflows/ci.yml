@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server-tests:
+    name: Server tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the server tests against MongoDB
+        run: docker compose run --rm --build test
+      - name: Stop MongoDB
+        if: always()
+        run: docker compose down --volumes
+
+  board-tests:
+    name: Board tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Type-check, build and test the board
+        run: docker build --target test web
+
+  image-scan:
+    name: Runtime image scan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the runtime image
+        run: docker compose build chess
+      # Trivy runs from its own image, so no third-party action sees the workspace. Update its version by hand.
+      - name: Fail on fixable high or critical vulnerabilities
+        run: >-
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0
+          image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress your-move-mcp

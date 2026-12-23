@@ -18,6 +18,10 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
+# Run with: docker build --target test web
+FROM build AS test
+RUN npm test
+
 # The board is one self-contained HTML file, the only output other components use.
 FROM scratch AS board
 COPY --from=build /web/dist/index.html /board.html
