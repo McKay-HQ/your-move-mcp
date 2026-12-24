@@ -95,6 +95,8 @@ Ship a public demo that a reader can try by pasting one URL into claude.ai or Ch
   - `.github/workflows/deploy.yml` runs when CI passes on `main`, or on demand: it pushes the image to GHCR tagged with the commit, signs in through OIDC with a managed identity that has Contributor on the `your-move` resource group only, deploys the Bicep and checks that the server answers. `docs/azure.md` gives the one-time setup. The workflow passes `actionlint`. The alert address is a repository secret, so it stays off the public repo page. The first run could not sign in, because GitHub's OIDC subject for this repository includes the owner and repository IDs. The federated credential now uses that subject, and `docs/azure.md` shows how to build it. The second run deployed `main`, and the server answered at its Container Apps URL.
 - [x] Verify a full game on the deployed URL in claude.ai and ChatGPT web.
   - Played a full game on the deployed URL in claude.ai and in ChatGPT web.
+- [x] Serve the app on a custom domain, `yourmove.mckayhq.com`.
+  - `PUBLIC_HOST` accepts a comma-separated list, so the server allows both its Azure address and the domain. `infra/main.bicep` lists the domain and its managed certificate, so a deploy keeps them. `docs/azure.md` gives the one-time setup. All 53 tests passed through Compose. After the deploy, both addresses answered an `initialize` request over HTTPS, and the server worked in ChatGPT through the domain.
 
 ## Milestone 6 — Finish the features
 

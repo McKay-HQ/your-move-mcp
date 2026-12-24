@@ -2,7 +2,7 @@
 
 `.github/workflows/deploy.yml` deploys `main` to Azure each time CI passes on it. It builds the image, pushes it to GitHub Container Registry, signs in to Azure through OIDC, and applies [`infra/main.bicep`](../infra/main.bicep):
 
-- A Container App that serves `https://<app address>/mcp` and scales to zero when idle. The first request after a quiet spell waits a few seconds while it starts.
+- A Container App that serves `https://yourmove.mckayhq.com/mcp`, and the same server at its own Azure address. It scales to zero when idle. The first request after a quiet spell waits a few seconds while it starts.
 - A free-tier Azure DocumentDB cluster for games: 32 GB, no high availability or backups, paused after 60 days without use. There is one free cluster per subscription.
 - Logs capped at 0.1 GB a day, inside the free monthly allowance, and a $5 monthly budget that emails you at 80% of actual or 100% of forecast spend.
 
@@ -64,7 +64,18 @@ IMAGE=ghcr.io/mckay-hq/your-move-mcp:check DATABASE_PASSWORD=Check1234567890abcd
 
 Run **Deploy** from the repository's Actions tab, or `gh workflow run deploy.yml`. The first run takes about 15 minutes, mostly for the database. The first image push creates a private package, which Azure cannot pull: open the `your-move-mcp` package under the organization's **Packages**, set its visibility to public, and run the workflow again.
 
-The run's summary shows the MCP URL. Add it to claude.ai or ChatGPT as a custom connector with no sign-in, as in [Claude and ChatGPT](web-hosts.md).
+The run's summary shows the MCP URL at the Azure address. Add it, or the custom domain's URL once step 6 is done, to claude.ai or ChatGPT as a custom connector with no sign-in, as in [Claude and ChatGPT](web-hosts.md).
+
+## 6. Add the custom domain
+
+The template expects the domain and its certificate to exist already, and Azure issues the certificate only once the domain is on the app. For a first deploy, or a fork with its own domain:
+
+1. In `infra/main.bicep`, remove the `certificate` resource and the `customDomains` list, and set `customDomain` to your domain. Deploy as in step 5.
+2. In the Azure portal, open the `your-move` Container App, then **Custom domains**, and add the domain with a managed certificate. Azure shows the two DNS records to create. For a subdomain, they are a `CNAME` to the app's Azure address and a `TXT` record at `asuid.<subdomain>`.
+3. In the `your-move-env` environment, open **Certificates**, then **Managed certificates**, and copy the certificate's name.
+4. Restore the `certificate` resource with that name, and the `customDomains` list. Deploy again.
+
+Do not deploy between steps 2 and 4: a deploy drops any domain the template leaves out. The workflow checks only the Azure address, so check `https://<your domain>/mcp` yourself. If the server answers `421`, the domain is missing from `PUBLIC_HOST`.
 
 ## Security notes
 

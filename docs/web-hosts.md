@@ -3,7 +3,7 @@
 Add the MCP server to claude.ai
 
 1. From the left menu: **Plugins → Add → Add custom connector**
-2. Enter the Server URL: `https://your-move.gentlemushroom-a295dd20.eastus.azurecontainerapps.io/mcp`
+2. Enter the Server URL: `https://yourmove.mckayhq.com/mcp`
 3. Set the sign-in method to **No sign-in**.
 4. Enable the new connector.
 
@@ -12,7 +12,7 @@ Add the MCP server to claude.ai
 Add the MCP server to chatgpt.com
 
 1. From the left menu: **Plugins → Add → Add Custom MCP Server**
-2. Enter the Server URL: `https://your-move.gentlemushroom-a295dd20.eastus.azurecontainerapps.io/mcp`
+2. Enter the Server URL: `https://yourmove.mckayhq.com/mcp`
 3. Set the sign-in method to **No Authentication**.
 4. Enable the new connector.
 
