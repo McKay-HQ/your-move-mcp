@@ -20,7 +20,7 @@ Add the MCP server to chatgpt.com
 
 1. In a new chat, ask for a game of chess and the board.
 2. Play your move on the board. The board tells the model it is its turn. If the model does not answer, type "your move" in the chat.
-3. A new game opens in focus mode where the chat app allows it. Choose **Back to chat** to return, or **Focus mode** to open it again.
+3. In ChatGPT, a new game opens in focus mode. In claude.ai, it opens in the chat: choose **Focus mode** below the board to enlarge it. **Back to chat** returns to the chat.
 
 ## Tips
 
