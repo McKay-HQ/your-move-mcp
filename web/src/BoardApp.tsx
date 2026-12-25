@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { applyDocumentTheme, type McpUiHostContext } from "@modelcontextprotocol/ext-apps";
 import { useApp } from "@modelcontextprotocol/ext-apps/react";
 import { Board } from "./components/Board";
@@ -10,6 +10,9 @@ import { SendPrompt } from "./components/SendPrompt";
 import { otherSide, type GameState, type ToolResponse } from "./game/types";
 import { readResponse, reasonFor } from "./host";
 import { useGame, type SendStatus } from "./useGame";
+import { useOpenInFocus } from "./useOpenInFocus";
+
+const DISPLAY_MODES: DisplayMode[] = ["inline", "fullscreen", "pip"];
 
 export function BoardApp() {
   const [shown, setShown] = useState<ToolResponse | null>(null);
@@ -17,7 +20,7 @@ export function BoardApp() {
   const [hostContext, setHostContext] = useState<McpUiHostContext>({});
   const { app, isConnected, error } = useApp({
     appInfo: { name: "your-move-board", version: "0.1.0" },
-    capabilities: {},
+    capabilities: { availableDisplayModes: DISPLAY_MODES },
     onAppCreated: (created) => {
       created.ontoolresult = (result) => {
         try {
@@ -48,11 +51,15 @@ export function BoardApp() {
     if (isConnected && app) setHostContext((current) => ({ ...app.getHostContext(), ...current }));
   }, [isConnected, app]);
 
-  async function requestMode(mode: DisplayMode) {
+  const requestMode = useCallback(async (mode: DisplayMode) => {
     if (!app) return;
     const result = await app.requestDisplayMode({ mode });
     setHostContext((current) => ({ ...current, displayMode: result.mode }));
-  }
+  }, [app]);
+  const focus = useCallback(() => requestMode("fullscreen"), [requestMode]);
+  const available = (hostContext.availableDisplayModes ?? []) as DisplayMode[];
+  const mode = (hostContext.displayMode ?? "inline") as DisplayMode;
+  useOpenInFocus(app, shown, available.includes("fullscreen") && mode === "inline", focus);
 
   if (error) return <p className="status">Could not connect: {error.message}</p>;
   if (!isConnected || !app) return <p className="status">Connecting…</p>;
@@ -81,8 +88,8 @@ export function BoardApp() {
       <MoveList history={game.history} fen={game.fen} />
       {game.is_over && <PgnExport key={game.game_id} app={app} gameId={game.game_id} />}
       <Controls
-        available={(hostContext.availableDisplayModes ?? []) as DisplayMode[]}
-        mode={(hostContext.displayMode ?? "inline") as DisplayMode}
+        available={available}
+        mode={mode}
         onFlip={() => setFlipped(!flipped)}
         onRequestMode={requestMode}
       />

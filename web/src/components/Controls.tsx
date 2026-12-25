@@ -2,7 +2,7 @@ import { useState } from "react";
 
 export type DisplayMode = "inline" | "fullscreen" | "pip";
 
-const MODE_LABELS: Record<DisplayMode, string> = { pip: "Keep board in view", fullscreen: "Fullscreen", inline: "Back to chat" };
+const MODE_LABELS: Record<DisplayMode, string> = { pip: "Keep board in view", fullscreen: "Focus mode", inline: "Back to chat" };
 
 interface ControlsProps {
   /** Display modes the host offers, and the current one, from the host context. */
