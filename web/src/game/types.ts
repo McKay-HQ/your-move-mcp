@@ -13,6 +13,13 @@ export interface GameState {
   side_to_move: Side;
   legal_moves: string[];
   history: string[];
+  /**
+   * The pieces each side has captured, as FEN letters: uppercase is White, lowercase is Black. Like material, missing
+   * from states that an old chat saved before the server sent it.
+   */
+  captured?: Record<Side, string[]>;
+  /** White's lead in points, negative when Black leads. */
+  material?: number;
   is_over: boolean;
   termination: string | null;
   result: string;

@@ -7,7 +7,7 @@ import { MaterialRow } from "./components/MaterialRow";
 import { MoveList } from "./components/MoveList";
 import { PgnExport } from "./components/PgnExport";
 import { SendPrompt } from "./components/SendPrompt";
-import { otherSide, type GameState, type ToolResponse } from "./game/types";
+import { otherSide, type GameState, type Side, type ToolResponse } from "./game/types";
 import { readResponse, reasonFor } from "./host";
 import { useGame, type SendStatus } from "./useGame";
 import { useOpenInFocus } from "./useOpenInFocus";
@@ -38,6 +38,7 @@ export function BoardApp() {
   } = useGame(app);
   const [flipped, setFlipped] = useState(false);
   const bottomSide = flipped ? otherSide(playerSide) : playerSide;
+  const topSide = otherSide(bottomSide);
 
   useEffect(() => {
     if (shown) receive(shown);
@@ -68,7 +69,7 @@ export function BoardApp() {
   return (
     <main className="board-app">
       {sendStatus === "refused" && <SendPrompt onSend={sendAgain} />}
-      <MaterialRow fen={game.fen} side={otherSide(bottomSide)} />
+      {materialRow(game, topSide)}
       <Board
         fen={game.fen}
         legalMoves={game.legal_moves}
@@ -77,7 +78,7 @@ export function BoardApp() {
         interactive={!game.is_over && !pending && game.side_to_move === playerSide}
         onMove={play}
       />
-      <MaterialRow fen={game.fen} side={bottomSide} />
+      {materialRow(game, bottomSide)}
       <p className="info">{notice ?? lastMove(game)}</p>
       <p className="status">{status(game, opponentsTurn, stalled, sendStatus)}</p>
       {stalled && (
@@ -95,6 +96,11 @@ export function BoardApp() {
       />
     </main>
   );
+}
+
+function materialRow(game: GameState, side: Side) {
+  if (!game.captured || game.material === undefined) return null;
+  return <MaterialRow captured={game.captured[side]} lead={side === "white" ? game.material : -game.material} />;
 }
 
 function lastMove(game: GameState): string {

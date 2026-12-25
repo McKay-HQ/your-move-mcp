@@ -95,6 +95,8 @@ class GameService:
             "side_to_move": game.get_turn(),
             "legal_moves": game.get_legal_moves(),
             "history": game.get_history(),
+            "captured": game.get_captured(),
+            "material": game.get_material(),
             "is_over": game.is_over(),
             "termination": game.get_termination(),
             "result": game.get_result(),
