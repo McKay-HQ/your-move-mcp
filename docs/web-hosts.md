@@ -19,11 +19,12 @@ Add the MCP server to chatgpt.com
 ## Play
 
 1. In a new chat, ask for a game of chess and the board.
-2. After each move, choose **Send to model** on the board or type "your move" in the chat.
+2. Play your move on the board. The board tells the model it is its turn. If the model does not answer, type "your move" in the chat.
 
 ## Tips
 
 - When claude.ai asks to approve the board's message, choose **Allow once**. In testing, **Always allow** delayed later messages, and some failed or arrived twice. If you already chose it, removing and re-adding the connector may reset it.
 - claude.ai limits how many app messages it accepts per hour. When it reports the limit, type "your move" in the chat instead.
 - claude.ai caches the board by its URI. The server puts a hash of `board.html` in that URI, so a new board loads in a new chat after you remove and re-add the connector.
-- In ChatGPT, **Send to model** posts the move without an approval prompt.
+- In ChatGPT, the board posts your move without an approval prompt.
+- If the chat app refuses the board's message, a **Send to model** button appears above the board.

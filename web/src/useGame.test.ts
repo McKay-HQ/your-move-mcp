@@ -24,6 +24,13 @@ class FakeHost {
   });
   sendMessage = vi.fn(async (): Promise<{ isError?: boolean }> => ({}));
 
+  /** Leave the next message unanswered, as while the player decides whether to allow it, until the result is called. */
+  holdMessage() {
+    let answer = (_result: { isError?: boolean }) => {};
+    this.sendMessage.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    return (result: { isError?: boolean }) => answer(result);
+  }
+
   reply(structuredContent: object) {
     return { content: [], structuredContent: { ...structuredContent } } as object;
   }
@@ -62,24 +69,37 @@ describe("useGame", () => {
     expect(board.current.game?.history).toEqual(["e4", "e5"]);
   });
 
-  it("shows the model's reply when the player sends the turn after polling stopped", async () => {
+  it("sends the move to the model as soon as it is played", async () => {
     const board = showBoard();
+    await act(() => board.current.play("e2e4"));
+    expect(host.sendMessage).toHaveBeenCalledTimes(1);
+    expect(host.sendMessage).toHaveBeenCalledWith({
+      role: "user", content: [{ type: "text", text: expect.stringContaining("I played e4 (e2e4)") }],
+    });
+    expect(board.current.sendStatus).toBeNull();
+  });
+
+  it("shows the model's reply when the player allows the message after polling stopped", async () => {
+    const board = showBoard();
+    const answer = host.holdMessage();
     await act(() => board.current.play("e2e4"));
     await wait(LONGER_THAN_POLLING_LASTS);
     expect(board.current.stalled).toBe(true);
+    expect(board.current.sendStatus).toBe("sending");
 
-    await act(() => board.current.sendToModel());
+    await act(async () => answer({}));
     expect(board.current.stalled).toBe(false);
     host.server = afterReply;
     await wait(POLL);
     expect(board.current.game?.history).toEqual(["e4", "e5"]);
   });
 
-  it("gives the model the full wait when the turn is sent just before polling stops", async () => {
+  it("gives the model the full wait when the message is allowed just before polling stops", async () => {
     const board = showBoard();
+    const answer = host.holdMessage();
     await act(() => board.current.play("e2e4"));
     await wait(170_000);
-    await act(() => board.current.sendToModel());
+    await act(async () => answer({}));
     await wait(60_000);
     host.server = afterReply;
     await wait(POLL);
@@ -124,7 +144,7 @@ describe("useGame", () => {
     await act(() => board.current.play("e2e5"));
     await wait(POLL * 3);
     expect(board.current.notice).toBe("Illegal move.");
-    expect(board.current.canSend).toBe(false);
+    expect(host.sendMessage).not.toHaveBeenCalled();
   });
 
   it("tells the server which position the move was chosen from, and shows the new one if it is out of date", async () => {
@@ -137,7 +157,7 @@ describe("useGame", () => {
     });
     expect(board.current.game?.history).toEqual(["e4", "e5"]);
     expect(board.current.notice).toBe("The game has changed.");
-    expect(board.current.canSend).toBe(false);
+    expect(host.sendMessage).not.toHaveBeenCalled();
   });
 
   describe("when the reply to a move arrives late", () => {
@@ -165,7 +185,7 @@ describe("useGame", () => {
     ])("%s", async (_name, shown, reply) => {
       const board = await replyAfter(shown, reply);
       expect(board.current.game).toEqual(shown);
-      expect(board.current.canSend).toBe(false);
+      expect(host.sendMessage).not.toHaveBeenCalled();
       expect(board.current.pending).toBe(false);
     });
   });
@@ -177,24 +197,36 @@ describe("useGame", () => {
     expect(board.current.notice).toContain("Database unavailable");
   });
 
-  it("keeps the send button and says so when the host refuses the message", async () => {
+  it("offers to send again when the host refuses the message, and sends once for two clicks", async () => {
     const board = showBoard();
-    await act(() => board.current.play("e2e4"));
     host.sendMessage.mockResolvedValueOnce({ isError: true });
-    await act(() => board.current.sendToModel());
-    expect(board.current.canSend).toBe(true);
-    expect(board.current.notice).toContain("did not send the message");
+    await act(() => board.current.play("e2e4"));
+    expect(board.current.sendStatus).toBe("refused");
+
+    const answer = host.holdMessage();
+    act(() => void board.current.sendAgain());
+    act(() => void board.current.sendAgain());
+    await act(async () => answer({}));
+    expect(host.sendMessage).toHaveBeenCalledTimes(2);
+    expect(board.current.sendStatus).toBeNull();
   });
 
-  it("sends the turn once when the button is clicked twice", async () => {
+  it("sends the next move while an earlier message is unanswered, and ignores its late refusal", async () => {
     const board = showBoard();
+    const answerFirst = host.holdMessage();
     await act(() => board.current.play("e2e4"));
-    let approve = () => {};
-    host.sendMessage.mockImplementationOnce(() => new Promise((resolve) => (approve = () => resolve({}))));
-    act(() => void board.current.sendToModel());
-    act(() => void board.current.sendToModel());
-    await act(async () => approve());
-    expect(host.sendMessage).toHaveBeenCalledTimes(1);
-    expect(board.current.canSend).toBe(false);
+    host.server = afterReply;
+    await wait(POLL);
+    expect(board.current.sendStatus).toBeNull();
+
+    const afterSecondMove: GameState = { ...afterMyMove, fen: "after Nf3", history: ["e4", "e5", "Nf3"] };
+    host.callServerTool.mockResolvedValueOnce(host.reply(afterSecondMove));
+    const answerSecond = host.holdMessage();
+    await act(() => board.current.play("g1f3"));
+    expect(host.sendMessage).toHaveBeenCalledTimes(2);
+    await act(async () => answerFirst({ isError: true }));
+    expect(board.current.sendStatus).toBe("sending");
+    await act(async () => answerSecond({}));
+    expect(board.current.sendStatus).toBeNull();
   });
 });
