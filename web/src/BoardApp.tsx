@@ -6,9 +6,10 @@ import { Controls, type DisplayMode } from "./components/Controls";
 import { MaterialRow } from "./components/MaterialRow";
 import { MoveList } from "./components/MoveList";
 import { PgnExport } from "./components/PgnExport";
+import { SendPrompt } from "./components/SendPrompt";
 import { otherSide, type GameState, type ToolResponse } from "./game/types";
 import { readResponse, reasonFor } from "./host";
-import { useGame } from "./useGame";
+import { useGame, type SendStatus } from "./useGame";
 
 export function BoardApp() {
   const [shown, setShown] = useState<ToolResponse | null>(null);
@@ -30,7 +31,7 @@ export function BoardApp() {
   });
   const {
     game, playerSide, notice, stalled, pending, opponentsTurn,
-    receive, resume, play, canSend, sending, sendToModel,
+    receive, resume, play, sendStatus, sendAgain,
   } = useGame(app);
   const [flipped, setFlipped] = useState(false);
   const bottomSide = flipped ? otherSide(playerSide) : playerSide;
@@ -59,6 +60,7 @@ export function BoardApp() {
 
   return (
     <main className="board-app">
+      {sendStatus === "refused" && <SendPrompt onSend={sendAgain} />}
       <MaterialRow fen={game.fen} side={otherSide(bottomSide)} />
       <Board
         fen={game.fen}
@@ -70,13 +72,7 @@ export function BoardApp() {
       />
       <MaterialRow fen={game.fen} side={bottomSide} />
       <p className="info">{notice ?? lastMove(game)}</p>
-      <p className="status">{status(game, opponentsTurn, stalled, canSend)}</p>
-      {canSend && (
-        <div className="actions">
-          <button onClick={sendToModel} disabled={sending}>Send to model</button>
-          <span>If asked, choose Allow once.</span>
-        </div>
-      )}
+      <p className="status">{status(game, opponentsTurn, stalled, sendStatus)}</p>
       {stalled && (
         <div className="actions">
           <button onClick={resume}>Refresh</button>
@@ -98,11 +94,12 @@ function lastMove(game: GameState): string {
   return game.history.length ? `Last move: ${game.history[game.history.length - 1]}` : "No moves yet";
 }
 
-function status(game: GameState, opponentsTurn: boolean, stalled: boolean, canSend: boolean): string {
+function status(game: GameState, opponentsTurn: boolean, stalled: boolean, sendStatus: SendStatus | null): string {
   if (game.is_over) return `Game over: ${game.termination?.replaceAll("_", " ")}, ${game.result}`;
-  if (canSend) return "Your move is in. Type “your move” in the chat, or send it from here.";
+  if (sendStatus === "sending") return "Sending your move… If asked, choose Allow once.";
+  if (sendStatus === "refused") return "Your move is in. Send it from above the board, or type “your move” in the chat.";
   if (stalled && opponentsTurn) return "Stopped waiting for the opponent's move.";
   if (stalled) return "Your move. The board stopped checking for changes made in the chat.";
-  if (opponentsTurn) return "Waiting for the opponent's move…";
+  if (opponentsTurn) return "Waiting for the opponent’s move… If nothing happens, type “your move” in the chat.";
   return "Your move";
 }

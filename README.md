@@ -7,7 +7,7 @@ Tested in ChatGPT and Claude.
 ## Quickstart
 
 Add a custom plugin to the AI assistant:
-- `https://your-move.gentlemushroom-a295dd20.eastus.azurecontainerapps.io/mcp`
+- `https://yourmove.mckayhq.com/mcp`
 - No Authentication
 
 [Claude/ChatGPT](docs/web-hosts.md) configuration guide

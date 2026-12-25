@@ -7,6 +7,14 @@ import { isGameState, type GameState, type Side, type ToolResponse } from "./gam
 const POLL_MS = 2000;
 const MAX_POLLS = 90;
 
+export type SendStatus = "sending" | "refused";
+
+interface Handoff {
+  state: GameState;
+  uci: string;
+  status: SendStatus;
+}
+
 /**
  * Track the game shown on the board. The server is the source of truth: the board only shows
  * states returned by the chess tools, and polls get_game for changes made by the model.
@@ -72,13 +80,26 @@ export function useGame(app: App | null) {
     };
   }, [app, game, pollRound, receive]);
 
-  // The move to tell the model about, kept until the model replies. Hosts gate app messages
-  // differently, so the player sends it with a button or by typing in the chat.
-  const [handoff, setHandoff] = useState<{ state: GameState; uci: string } | null>(null);
-  const [sending, setSending] = useState(false);
-  useEffect(() => {
-    if (!opponentsTurn) setHandoff(null);
-  }, [opponentsTurn]);
+  // The move being handed to the model, kept until the host takes the message. It counts only while the board shows
+  // the position that move produced, so a slow message from an earlier move cannot affect a later one.
+  const [handoff, setHandoff] = useState<Handoff | null>(null);
+  const sendStatus = handoff && handoff.state === game ? handoff.status : null;
+
+  const send = useCallback(
+    async (state: GameState, uci: string) => {
+      if (!app) return;
+      setHandoff({ state, uci, status: "sending" });
+      try {
+        await handTurnToModel(app, state, uci);
+        if (latest.current !== state) return;
+        setHandoff(null);
+        resume();
+      } catch {
+        if (latest.current === state) setHandoff({ state, uci, status: "refused" });
+      }
+    },
+    [app, resume],
+  );
 
   const play = useCallback(
     async (uci: string) => {
@@ -90,33 +111,23 @@ export function useGame(app: App | null) {
         });
         if (isOutdated(response, latest.current)) return;
         receive(response);
-        if (isGameState(response) && !response.error) setHandoff({ state: response, uci });
+        if (isGameState(response) && !response.error) void send(response, uci);
       } catch (error) {
         setNotice(reasonFor(error));
       } finally {
         setPending(false);
       }
     },
-    [app, game, pending, receive],
+    [app, game, pending, receive, send],
   );
 
-  const sendToModel = useCallback(async () => {
-    if (!app || !handoff || sending) return;
-    setSending(true);
-    try {
-      await handTurnToModel(app, handoff.state, handoff.uci);
-      setHandoff(null);
-      setNotice(null);
-      resume();
-    } catch {
-      setNotice("The host did not send the message. Type “your move” in the chat.");
-    } finally {
-      setSending(false);
-    }
-  }, [app, handoff, sending, resume]);
+  /** Send the turn again after the host refused it. */
+  const sendAgain = useCallback(async () => {
+    if (handoff && sendStatus === "refused") await send(handoff.state, handoff.uci);
+  }, [handoff, sendStatus, send]);
 
   return {
     game, playerSide, notice: pollError ?? notice, stalled, pending, opponentsTurn,
-    receive, resume, play, canSend: handoff !== null, sending, sendToModel,
+    receive, resume, play, sendStatus, sendAgain,
   };
 }
