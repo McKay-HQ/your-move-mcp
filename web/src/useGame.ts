@@ -11,7 +11,6 @@ export type SendStatus = "sending" | "refused";
 
 interface Handoff {
   state: GameState;
-  uci: string;
   status: SendStatus;
 }
 
@@ -86,16 +85,16 @@ export function useGame(app: App | null) {
   const sendStatus = handoff && handoff.state === game ? handoff.status : null;
 
   const send = useCallback(
-    async (state: GameState, uci: string) => {
+    async (state: GameState) => {
       if (!app) return;
-      setHandoff({ state, uci, status: "sending" });
+      setHandoff({ state, status: "sending" });
       try {
-        await handTurnToModel(app, state, uci);
+        await handTurnToModel(app, state);
         if (latest.current !== state) return;
         setHandoff(null);
         resume();
       } catch {
-        if (latest.current === state) setHandoff({ state, uci, status: "refused" });
+        if (latest.current === state) setHandoff({ state, status: "refused" });
       }
     },
     [app, resume],
@@ -111,7 +110,7 @@ export function useGame(app: App | null) {
         });
         if (isOutdated(response, latest.current)) return;
         receive(response);
-        if (isGameState(response) && !response.error) void send(response, uci);
+        if (isGameState(response) && !response.error) void send(response);
       } catch (error) {
         setNotice(reasonFor(error));
       } finally {
@@ -123,7 +122,7 @@ export function useGame(app: App | null) {
 
   /** Send the turn again after the host refused it. */
   const sendAgain = useCallback(async () => {
-    if (handoff && sendStatus === "refused") await send(handoff.state, handoff.uci);
+    if (handoff && sendStatus === "refused") await send(handoff.state);
   }, [handoff, sendStatus, send]);
 
   return {

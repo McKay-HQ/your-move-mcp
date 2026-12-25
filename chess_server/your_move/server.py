@@ -57,6 +57,8 @@ async def get_game(game_id: str) -> dict[str, object]:
 async def make_move(game_id: str, uci: str, moves_seen: int | None = None) -> dict[str, object]:
     """Submit a UCI move, such as e2e4 or e7e8q, to an existing game.
 
+    Play only your own side, and only when side_to_move is your side, unless the user asks you to move for them.
+
     moves_seen is optional: the length of history in the position you chose the move from. If the game has
     changed since, the move is not played, and the stale_game error comes with the current position.
     """
@@ -80,6 +82,11 @@ async def show_board(game_id: str, side: Literal["white", "black"]) -> dict[str,
     """Show an interactive board for an existing game in the chat.
 
     Side is the color the user plays, shown at the bottom: exactly "white" or "black", lowercase.
+
+    The user moves on the board, which then posts a message such as "I played Nf3." in the chat. Take your turn when
+    you see it, or when the user says "your move": call get_game with this game_id for the current position, choose
+    one of its legal_moves, and submit it with make_move. If it is not your turn, do not move. Reply in one short
+    sentence. The board updates itself, so do not describe the position or call show_board again after each move.
     """
     return {**await game_service.get_game(game_id), "player_side": side}
 
