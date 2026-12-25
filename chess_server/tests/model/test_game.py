@@ -94,6 +94,31 @@ class GameTests(unittest.TestCase):
 
         self.assertEqual(game.get_history()[-1], "O-O")
 
+    def test_captures_and_material_follow_en_passant_and_promotions(self) -> None:
+        game = Game("test-game")
+        self.assertEqual((game.get_captured(), game.get_material()), ({"white": [], "black": []}, 0))
+        # Black takes en passant on d3, then both sides promote while capturing.
+        for uci in ("e2e4", "d7d5", "e4d5", "c7c6", "d5c6", "e7e5", "c6b7", "e5e4", "d2d4", "e4d3", "b7a8q", "d3c2", "a8b8"):
+            game.make_move(uci)
+        self.assertEqual(game.get_captured(), {"white": ["r", "n", "p", "p", "p"], "black": ["P", "P"]})
+        self.assertEqual(game.get_material(), 17)
+
+        game.make_move("c2d1q")
+        self.assertEqual(game.get_captured()["black"], ["Q", "P", "P"])
+        self.assertEqual(game.get_material(), 0)
+
+        rebuilt = Game.from_record(game.to_record())
+        self.assertEqual((rebuilt.get_captured(), rebuilt.get_material()), (game.get_captured(), game.get_material()))
+
+    def test_material_counts_an_uneven_start_with_nothing_captured(self) -> None:
+        game = Game("test-game", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB1KBNR w KQkq - 0 1")
+        self.assertEqual((game.get_captured(), game.get_material()), ({"white": [], "black": []}, -9))
+
+    def test_castling_captures_nothing(self) -> None:
+        game = Game("test-game", "4k3/8/8/8/8/8/8/4K2R w K - 0 1")
+        game.make_move("e1h1")
+        self.assertEqual(game.get_captured(), {"white": [], "black": []})
+
 
 if __name__ == "__main__":
     unittest.main()

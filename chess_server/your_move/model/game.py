@@ -17,6 +17,7 @@ class Game:
         self._board = chess.Board(fen) if fen else chess.Board()
         if not self._board.is_valid():
             raise ValueError(f"Illegal position: {self._position_problems()}.")
+        self._captures: list[chess.Piece] = []
         self._resigned: chess.Color | None = None
         self._started = date.today()
         self._version = 0
@@ -26,7 +27,7 @@ class Game:
         """Rebuild a stored game by replaying its moves from its initial FEN."""
         game = cls(record.game_id, record.initial_fen)
         for uci in record.moves:
-            game._board.push_uci(uci)
+            game._play(game._board.parse_uci(uci))
         if record.resigned is not None:
             game.resign(record.resigned)
         game._started = record.started
@@ -100,6 +101,36 @@ class Game:
             replay_board.push(move)
         return history
 
+    def get_captured(self) -> dict[str, list[str]]:
+        """Return the pieces each side has captured, as FEN letters."""
+        self._captures.sort(key=lambda piece: piece.piece_type, reverse=True)
+        return {
+            "white": [p.symbol() for p in self._captures if p.color == chess.BLACK],
+            "black": [p.symbol() for p in self._captures if p.color == chess.WHITE],
+        }
+
+    def get_material(self) -> int:
+        """Return White's lead in points, negative when Black leads. Counts the board, so promotions are included."""
+        pieces = self._board.piece_map().values()
+        white = sum(self._piece_value(p) for p in pieces if p.color == chess.WHITE)
+        black = sum(self._piece_value(p) for p in pieces if p.color == chess.BLACK)
+        return white - black
+
+    @staticmethod
+    def _piece_value(piece: chess.Piece) -> int:
+        """Return the piece's usual value. The king has none, because it is never traded."""
+        match piece.piece_type:
+            case chess.PAWN:
+                return 1
+            case chess.KNIGHT | chess.BISHOP:
+                return 3
+            case chess.ROOK:
+                return 5
+            case chess.QUEEN:
+                return 9
+            case _:
+                return 0
+
     def get_pgn(self) -> str:
         """Return the game as PGN, with its start date, result, and the reason it ended as a closing comment."""
         pgn = chess.pgn.Game.from_board(self._board)
@@ -130,7 +161,20 @@ class Game:
         if not move:
             raise ValueError(f"Null move not allowed: {uci!r}.")
 
+        self._play(move)
+
+    def _play(self, move: chess.Move) -> None:
+        """Play a legal move and keep what it captures. New moves and replayed ones both come through here."""
+        captured = self._capture(move)
+        if captured is not None:
+            self._captures.append(captured)
         self._board.push(move)
+
+    def _capture(self, move: chess.Move) -> chess.Piece | None:
+        """Return the piece a move is about to capture, if any."""
+        if self._board.is_en_passant(move):
+            return chess.Piece(chess.PAWN, not self._board.turn)
+        return self._board.piece_at(move.to_square)
 
     def resign(self, side: str) -> None:
         """End the game with a win for the other side, or raise ValueError on rejection."""

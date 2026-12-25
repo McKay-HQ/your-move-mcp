@@ -1,21 +1,21 @@
-import { materialFor } from "../game/material";
-import type { Side } from "../game/types";
+import { pieceType } from "../game/fen";
 import { Piece } from "./Piece";
 
 interface MaterialRowProps {
-  fen: string;
-  side: Side;
+  /** The pieces this side has captured, as FEN letters. */
+  captured: string[];
+  /** This side's lead in points, negative when it is behind. */
+  lead: number;
 }
 
-/** The opponent's pieces this side is up, drawn as if captured, and its point lead. */
-export function MaterialRow({ fen, side }: MaterialRowProps) {
-  const { extra, lead } = materialFor(fen, side);
+/** The pieces one side has captured, and how far ahead or behind it is. */
+export function MaterialRow({ captured, lead }: MaterialRowProps) {
+  const score = lead > 0 ? `+${lead}` : lead < 0 ? `−${-lead}` : "0";
+  const label = `Captured: ${captured.map(pieceType).join(", ") || "nothing"}. Material: ${score}`;
   return (
-    <div className="material">
-      {extra.map((type, index) => (
-        <Piece key={index} piece={side === "white" ? type : type.toUpperCase()} />
-      ))}
-      {lead > 0 && <span className="lead">+{lead}</span>}
+    <div className="material" role="img" aria-label={label}>
+      {captured.map((piece, index) => <Piece key={index} piece={piece} />)}
+      <span className="lead">{score}</span>
     </div>
   );
 }

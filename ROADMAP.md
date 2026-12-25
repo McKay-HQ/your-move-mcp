@@ -113,6 +113,8 @@ Finish the tools and the board before the README describes them and the demo GIF
 - [ ] Record the players in PGN export. Fill the `White` and `Black` headers with display names, such as "Player" and the model's name, instead of `?`. There are no user accounts.
 - [ ] Log tool calls by name, without game contents, to see which tools hosts and models actually use.
 - [ ] Upgrade major versions on purpose, one at a time, each with its own tests: `mcp` 2, `chess` 2, MongoDB 9, Python 3.15 and Node 26. Dependabot proposed all five in its first week, and Python 3.15's image failed the Trivy scan with `setuptools` 70.3.0 (CVE-2025-47273). Dependabot now skips major updates and new Python versions.
+- [x] Show every captured piece and the material balance at both ends of the board.
+  - The server works out `captured` and `material` from the moves, so games already in progress have them too, and the board only draws them. Each end shows the pieces that side has captured and its lead as a positive number, a negative number or 0. The number counts the pieces on the board, so it includes promotions and uneven starting positions.
 
 ## Milestone 7 — Finish the documentation
 
