@@ -25,15 +25,15 @@ export function readResponse<T = ToolResponse>(result: ToolResult): T {
 }
 
 /**
- * Post a chat message so the model takes its turn, or throw if the host refuses it. Hosts gate this differently:
- * Claude Desktop places it in the input box, and claude.ai asks the user to approve it and may fail or deliver it late.
+ * Tell the model about the player's move, or throw if the host refuses the message. The player sees it in the chat after
+ * every move, so it holds only the move: show_board's description tells the model what to do next. Hosts gate this
+ * differently: Claude Desktop places it in the input box, and claude.ai asks the user to approve it and may fail or
+ * deliver it late.
  */
-export async function handTurnToModel(app: App, state: GameState, uci: string): Promise<void> {
-  const played = `I played ${state.history[state.history.length - 1]} (${uci}) on the board in game ${state.game_id}.`;
-  const request = state.is_over
-    ? `${played} The game is over.`
-    : `${played} Your move: call get_game for the current position, choose one of its legal_moves, and submit it with make_move. Keep your reply to one short sentence; the board shows the position.`;
-  const result = await app.sendMessage({ role: "user", content: [{ type: "text", text: request }] });
+export async function handTurnToModel(app: App, state: GameState): Promise<void> {
+  const played = `I played ${state.history[state.history.length - 1]}.`;
+  const text = state.is_over ? `${played} The game is over.` : played;
+  const result = await app.sendMessage({ role: "user", content: [{ type: "text", text }] });
   if (result.isError) throw new Error("The host refused the message.");
 }
 

@@ -69,13 +69,16 @@ describe("useGame", () => {
     expect(board.current.game?.history).toEqual(["e4", "e5"]);
   });
 
-  it("sends the move to the model as soon as it is played", async () => {
+  it.each([
+    ["a move", afterMyMove, "I played e4."],
+    ["a move that ends the game", { ...afterMyMove, history: ["Qxf7#"], is_over: true, termination: "checkmate", result: "1-0" },
+      "I played Qxf7#. The game is over."],
+  ])("sends %s to the model as soon as it is played", async (_name, played, text) => {
     const board = showBoard();
+    host.callServerTool.mockResolvedValueOnce(host.reply(played));
     await act(() => board.current.play("e2e4"));
     expect(host.sendMessage).toHaveBeenCalledTimes(1);
-    expect(host.sendMessage).toHaveBeenCalledWith({
-      role: "user", content: [{ type: "text", text: expect.stringContaining("I played e4 (e2e4)") }],
-    });
+    expect(host.sendMessage).toHaveBeenCalledWith({ role: "user", content: [{ type: "text", text }] });
     expect(board.current.sendStatus).toBeNull();
   });
 
