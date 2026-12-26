@@ -79,24 +79,24 @@ class GameServiceTests(MongoTestCase):
     async def test_services_sharing_the_database_play_the_same_game(self) -> None:
         # Hosts such as Claude Desktop send the model's calls and the board's calls to separate server processes.
         board_side = GameService(MongoGameRepository(self.games))
-        game_id = (await self.service.start_game())["game_id"]
+        game_id = (await self.service.start_game()).game_id
 
         await board_side.make_move(game_id, "e2e4")
         await self.service.make_move(game_id, "e7e5")
 
-        self.assertEqual((await board_side.get_game(game_id))["history"], ["e4", "e5"])
+        self.assertEqual((await board_side.get_game(game_id)).history, ["e4", "e5"])
 
     async def test_move_from_an_outdated_position_is_rejected(self) -> None:
-        game_id = (await self.service.start_game())["game_id"]
+        game_id = (await self.service.start_game()).game_id
         racing = GameService(RacingRepository(self.games, competing_move="e2e4"))
 
         with self.assertRaises(StaleGameError):
             await racing.make_move(game_id, "d2d4")
 
-        self.assertEqual((await self.service.get_game(game_id))["history"], ["e4"])
+        self.assertEqual((await self.service.get_game(game_id)).history, ["e4"])
 
     async def test_move_chosen_from_a_position_seen_earlier_is_rejected(self) -> None:
-        game_id = (await self.service.start_game())["game_id"]
+        game_id = (await self.service.start_game()).game_id
         for uci in ("e2e4", "e7e5", "g1f3", "b8c6"):
             current = await self.service.make_move(game_id, uci)
 
@@ -105,37 +105,37 @@ class GameServiceTests(MongoTestCase):
 
         self.assertEqual(await self.service.get_game(game_id), current)
         accepted = await self.service.make_move(game_id, "d2d4", moves_seen=4)
-        self.assertEqual(accepted["history"], ["e4", "e5", "Nf3", "Nc6", "d4"])
+        self.assertEqual(accepted.history, ["e4", "e5", "Nf3", "Nc6", "d4"])
 
     async def test_start_game_returns_distinct_and_independent_games(self) -> None:
         first = await self.service.start_game()
         second = await self.service.start_game()
-        self.assertNotEqual(first["game_id"], second["game_id"])
-        self.assertEqual(await self.service.get_game(first["game_id"]), first)
+        self.assertNotEqual(first.game_id, second.game_id)
+        self.assertEqual(await self.service.get_game(first.game_id), first)
 
-        updated = await self.service.make_move(first["game_id"], "e2e4")
-        self.assertEqual(updated["history"], ["e4"])
-        self.assertEqual(await self.service.get_game(first["game_id"]), updated)
-        self.assertEqual(await self.service.get_game(second["game_id"]), second)
+        updated = await self.service.make_move(first.game_id, "e2e4")
+        self.assertEqual(updated.history, ["e4"])
+        self.assertEqual(await self.service.get_game(first.game_id), updated)
+        self.assertEqual(await self.service.get_game(second.game_id), second)
 
     async def test_standard_start_reports_the_standard_initial_fen(self) -> None:
         state = await self.service.start_game()
-        self.assertEqual((state["initial_fen"], state["custom_start"], state["history"]), (chess.STARTING_FEN, False, []))
+        self.assertEqual((state.initial_fen, state.custom_start, state.history), (chess.STARTING_FEN, False, []))
 
     async def test_start_from_fen_reports_the_start_and_history_since_it(self) -> None:
         fen = "rnbqkbnr/pppp1ppp/8/8/4Pp2/8/PPPP2PP/RNBQKBNR w KQkq - 0 3"  # King's Gambit Accepted
         state = await self.service.start_game(fen)
-        self.assertEqual((state["fen"], state["initial_fen"], state["custom_start"], state["history"]), (fen, fen, True, []))
+        self.assertEqual((state.fen, state.initial_fen, state.custom_start, state.history), (fen, fen, True, []))
 
-        state = await self.service.make_move(state["game_id"], "g1f3")
-        self.assertEqual(state["history"], ["Nf3"])
-        self.assertEqual(await self.service.get_game(state["game_id"]), state)
+        state = await self.service.make_move(state.game_id, "g1f3")
+        self.assertEqual(state.history, ["Nf3"])
+        self.assertEqual(await self.service.get_game(state.game_id), state)
 
     async def test_start_with_black_to_move_numbers_from_the_fen(self) -> None:
         fen = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 3"
-        state = await self.service.make_move((await self.service.start_game(fen))["game_id"], "e7e5")
-        self.assertEqual(state["history"], ["e5"])
-        pgn = (await self.service.get_pgn(state["game_id"]))["pgn"]
+        state = await self.service.make_move((await self.service.start_game(fen)).game_id, "e7e5")
+        self.assertEqual(state.history, ["e5"])
+        pgn = (await self.service.get_pgn(state.game_id)).pgn
         self.assertIn('[SetUp "1"]', pgn)
         self.assertIn(f'[FEN "{fen}"]', pgn)
         self.assertTrue(pgn.endswith("3... e5 *"))
@@ -143,11 +143,11 @@ class GameServiceTests(MongoTestCase):
     async def test_history_replayed_on_initial_fen_reaches_the_current_fen(self) -> None:
         state = await self.service.start_game("rnbqkbnr/pppp1ppp/8/8/4Pp2/8/PPPP2PP/RNBQKBNR w KQkq - 0 3")
         for uci in ("g1f3", "g7g5", "f1c4", "g5g4"):
-            state = await self.service.make_move(state["game_id"], uci)
-        board = chess.Board(state["initial_fen"])
-        for san in state["history"]:
+            state = await self.service.make_move(state.game_id, uci)
+        board = chess.Board(state.initial_fen)
+        for san in state.history:
             board.push_san(san)
-        self.assertEqual(board.fen(), state["fen"])
+        self.assertEqual(board.fen(), state.fen)
 
     async def test_start_from_fen_rejects_malformed_and_illegal_positions(self) -> None:
         for fen, detail in (
@@ -162,8 +162,8 @@ class GameServiceTests(MongoTestCase):
 
     async def test_start_from_a_finished_position_reports_it_over(self) -> None:
         state = await self.service.start_game("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1")
-        self.assertIs(state["is_over"], True)
-        self.assertEqual((state["termination"], state["result"], state["legal_moves"]), ("stalemate", "1/2-1/2", []))
+        self.assertIs(state.is_over, True)
+        self.assertEqual((state.termination, state.result, state.legal_moves), ("stalemate", "1/2-1/2", []))
 
     async def test_unknown_game_is_rejected(self) -> None:
         for request in (
@@ -176,7 +176,7 @@ class GameServiceTests(MongoTestCase):
                 await request
 
     async def test_rejected_move_preserves_state_and_allows_retry(self) -> None:
-        game_id = (await self.service.start_game())["game_id"]
+        game_id = (await self.service.start_game()).game_id
         with self.assertRaises(InvalidMoveError):
             await self.service.make_move(game_id, "e2e4q")
 
@@ -186,45 +186,45 @@ class GameServiceTests(MongoTestCase):
         self.assertEqual(await self.service.get_game(game_id), before)
 
         updated = await self.service.make_move(game_id, "e7e5")
-        self.assertEqual(updated["history"], ["f3", "e5"])
+        self.assertEqual(updated.history, ["f3", "e5"])
         self.assertEqual(await self.service.get_game(game_id), updated)
 
     async def test_move_after_checkmate_is_rejected(self) -> None:
-        game_id = (await self.service.start_game())["game_id"]
+        game_id = (await self.service.start_game()).game_id
         for uci in ("f2f3", "e7e5", "g2g4", "d8h4"):
             finished = await self.service.make_move(game_id, uci)
-        self.assertIs(finished["is_over"], True)
-        self.assertEqual(finished["termination"], "checkmate")
-        self.assertEqual(finished["result"], "0-1")
+        self.assertIs(finished.is_over, True)
+        self.assertEqual(finished.termination, "checkmate")
+        self.assertEqual(finished.result, "0-1")
 
         with self.assertRaises(GameOverError):
             await self.service.make_move(game_id, "g4g5")
         self.assertEqual(await self.service.get_game(game_id), finished)
 
     async def test_resignation_ends_the_game_for_the_other_side(self) -> None:
-        game_id = (await self.service.start_game())["game_id"]
+        game_id = (await self.service.start_game()).game_id
         before = await self.service.make_move(game_id, "e2e4")
         with self.assertRaises(InvalidSideError):
             await self.service.resign(game_id, "red")
         self.assertEqual(await self.service.get_game(game_id), before)
 
         resigned = await self.service.resign(game_id, "white")
-        self.assertIs(resigned["is_over"], True)
-        self.assertEqual(resigned["termination"], "resignation")
-        self.assertEqual(resigned["result"], "0-1")
-        self.assertEqual(resigned["legal_moves"], [])
-        self.assertEqual(resigned["history"], ["e4"])
+        self.assertIs(resigned.is_over, True)
+        self.assertEqual(resigned.termination, "resignation")
+        self.assertEqual(resigned.result, "0-1")
+        self.assertEqual(resigned.legal_moves, [])
+        self.assertEqual(resigned.history, ["e4"])
 
         for request in (self.service.make_move(game_id, "e7e5"), self.service.resign(game_id, "black")):
             with self.assertRaises(GameOverError):
                 await request
         self.assertEqual(await self.service.get_game(game_id), resigned)
 
-        other_id = (await self.service.start_game())["game_id"]
-        self.assertEqual((await self.service.resign(other_id, "black"))["result"], "1-0")
+        other_id = (await self.service.start_game()).game_id
+        self.assertEqual((await self.service.resign(other_id, "black")).result, "1-0")
 
     async def test_stalemate_reports_draw_and_rejects_further_moves(self) -> None:
-        game_id = (await self.service.start_game())["game_id"]
+        game_id = (await self.service.start_game()).game_id
         for uci in (
             "e2e3", "a7a5", "d1h5", "a8a6", "h5a5", "h7h5", "a5c7", "a6h6",
             "h2h4", "f7f6", "c7d7", "e8f7", "d7b7", "d8d3", "b7b8", "d3h7",
@@ -232,90 +232,90 @@ class GameServiceTests(MongoTestCase):
         ):
             state = await self.service.make_move(game_id, uci)
 
-        self.assertIs(state["is_over"], True)
-        self.assertEqual(state["termination"], "stalemate")
-        self.assertEqual(state["result"], "1/2-1/2")
-        self.assertEqual(state["legal_moves"], [])
+        self.assertIs(state.is_over, True)
+        self.assertEqual(state.termination, "stalemate")
+        self.assertEqual(state.result, "1/2-1/2")
+        self.assertEqual(state.legal_moves, [])
         with self.assertRaises(GameOverError):
             await self.service.make_move(game_id, "g6h6")
         self.assertEqual(await self.service.get_game(game_id), state)
 
     async def test_pgn_export_reports_moves_result_and_termination(self) -> None:
-        mated = (await self.service.start_game())["game_id"]
+        mated = (await self.service.start_game()).game_id
         for uci in ("f2f3", "e7e5", "g2g4", "d8h4"):
             await self.service.make_move(mated, uci)
-        pgn = (await self.service.get_pgn(mated))["pgn"]
+        pgn = (await self.service.get_pgn(mated)).pgn
         self.assertIn('[Event "Your Move"]', pgn)
         self.assertIn('[Result "0-1"]', pgn)
         self.assertIn('[Termination "normal"]', pgn)
         self.assertTrue(pgn.endswith("1. f3 e5 2. g4 Qh4# { checkmate } 0-1"))
 
-        resigned = (await self.service.start_game())["game_id"]
+        resigned = (await self.service.start_game()).game_id
         await self.service.make_move(resigned, "e2e4")
         await self.service.resign(resigned, "white")
-        pgn = (await self.service.get_pgn(resigned))["pgn"]
+        pgn = (await self.service.get_pgn(resigned)).pgn
         self.assertIn('[Result "0-1"]', pgn)
         self.assertIn('[Termination "normal"]', pgn)
         self.assertTrue(pgn.endswith("1. e4 { resignation } 0-1"))
 
-        ongoing = (await self.service.start_game())["game_id"]
+        ongoing = (await self.service.start_game()).game_id
         await self.service.make_move(ongoing, "e2e4")
-        pgn = (await self.service.get_pgn(ongoing))["pgn"]
+        pgn = (await self.service.get_pgn(ongoing)).pgn
         self.assertNotIn("Termination", pgn)
         self.assertTrue(pgn.endswith("1. e4 *"))
 
     async def test_threefold_repetition_ends_the_game_only_once_reached(self) -> None:
-        game_id = (await self.service.start_game())["game_id"]
+        game_id = (await self.service.start_game()).game_id
         shuffle = ["g1f3", "g8f6", "f3g1", "f6g8"] * 2
         for uci in shuffle[:-1]:
             state = await self.service.make_move(game_id, uci)
-        self.assertIs(state["is_over"], False)
+        self.assertIs(state.is_over, False)
 
         drawn = await self.service.make_move(game_id, shuffle[-1])
-        self.assertIs(drawn["is_over"], True)
-        self.assertEqual(drawn["termination"], "threefold_repetition")
-        self.assertEqual(drawn["result"], "1/2-1/2")
-        self.assertEqual(drawn["legal_moves"], [])
+        self.assertIs(drawn.is_over, True)
+        self.assertEqual(drawn.termination, "threefold_repetition")
+        self.assertEqual(drawn.result, "1/2-1/2")
+        self.assertEqual(drawn.legal_moves, [])
         with self.assertRaises(GameOverError):
             await self.service.make_move(game_id, "g1f3")
         self.assertEqual(await self.service.get_game(game_id), drawn)
 
     async def test_fifty_move_rule_ends_the_game_after_one_hundred_quiet_halfmoves(self) -> None:
-        game_id = (await self.service.start_game())["game_id"]
+        game_id = (await self.service.start_game()).game_id
         moves = quiet_moves_without_repetition(100)
         for uci in moves[:-1]:
             state = await self.service.make_move(game_id, uci)
-        self.assertIs(state["is_over"], False)
+        self.assertIs(state.is_over, False)
 
         drawn = await self.service.make_move(game_id, moves[-1])
-        self.assertIs(drawn["is_over"], True)
-        self.assertEqual(drawn["termination"], "fifty_moves")
-        self.assertEqual(drawn["result"], "1/2-1/2")
+        self.assertIs(drawn.is_over, True)
+        self.assertEqual(drawn.termination, "fifty_moves")
+        self.assertEqual(drawn.result, "1/2-1/2")
 
     async def test_promotion_requires_a_piece_and_accepts_underpromotion(self) -> None:
-        game_id = (await self.service.start_game())["game_id"]
+        game_id = (await self.service.start_game()).game_id
         for uci in ("a2a4", "h7h5", "a4a5", "h5h4", "a5a6", "h4h3", "a6b7", "h3g2"):
             state = await self.service.make_move(game_id, uci)
 
-        moves = {move for move in state["legal_moves"] if move.startswith("b7a8")}
+        moves = {move for move in state.legal_moves if move.startswith("b7a8")}
         self.assertEqual(moves, {"b7a8q", "b7a8r", "b7a8b", "b7a8n"})
         with self.assertRaises(InvalidMoveError):
             await self.service.make_move(game_id, "b7a8")
         self.assertEqual(await self.service.get_game(game_id), state)
 
         promoted = await self.service.make_move(game_id, "b7a8n")
-        self.assertEqual(promoted["history"][-1], "bxa8=N")
-        self.assertEqual(chess.Board(promoted["fen"]).piece_at(chess.A8), chess.Piece.from_symbol("N"))
+        self.assertEqual(promoted.history[-1], "bxa8=N")
+        self.assertEqual(chess.Board(promoted.fen).piece_at(chess.A8), chess.Piece.from_symbol("N"))
 
     async def test_en_passant_removes_the_captured_pawn(self) -> None:
-        game_id = (await self.service.start_game())["game_id"]
+        game_id = (await self.service.start_game()).game_id
         for uci in ("e2e4", "a7a6", "e4e5", "d7d5"):
             state = await self.service.make_move(game_id, uci)
 
-        self.assertIn("e5d6", state["legal_moves"])
-        self.assertEqual(chess.Board(state["fen"]).ep_square, chess.D6)
+        self.assertIn("e5d6", state.legal_moves)
+        self.assertEqual(chess.Board(state.fen).ep_square, chess.D6)
         captured = await self.service.make_move(game_id, "e5d6")
-        board = chess.Board(captured["fen"])
-        self.assertEqual(captured["history"][-1], "exd6")
+        board = chess.Board(captured.fen)
+        self.assertEqual(captured.history[-1], "exd6")
         self.assertIsNone(board.piece_at(chess.D5))
         self.assertEqual(board.piece_at(chess.D6), chess.Piece.from_symbol("P"))

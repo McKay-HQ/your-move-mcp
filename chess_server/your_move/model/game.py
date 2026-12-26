@@ -7,6 +7,7 @@ import chess.pgn
 
 from your_move.model.game_error import GameOverError, InvalidFenError, InvalidMoveError, InvalidSideError
 from your_move.model.game_record import GameRecord
+from your_move.model.game_types import GameResult, Side
 
 
 class Game:
@@ -73,7 +74,7 @@ class Game:
         outcome = self._outcome()
         return outcome.termination.name.lower() if outcome is not None else None
 
-    def get_result(self) -> str:
+    def get_result(self) -> GameResult:
         """Return the standard game result marker, including '*' while ongoing."""
         if self._resigned is not None:
             return "0-1" if self._resigned == chess.WHITE else "1-0"
@@ -89,7 +90,7 @@ class Game:
             return chess.Outcome(chess.Termination.FIFTY_MOVES, None)
         return outcome
 
-    def get_turn(self) -> str:
+    def get_turn(self) -> Side:
         """Return the color of the side to move."""
         return "white" if self._board.turn == chess.WHITE else "black"
 
@@ -118,7 +119,7 @@ class Game:
             replay_board.push(move)
         return history
 
-    def get_captured(self) -> dict[str, list[str]]:
+    def get_captured(self) -> dict[Side, list[str]]:
         """Return the pieces each side has captured, as FEN letters."""
         self._captures.sort(key=lambda piece: piece.piece_type, reverse=True)
         return {
@@ -193,7 +194,7 @@ class Game:
             return chess.Piece(chess.PAWN, not self._board.turn)
         return self._board.piece_at(move.to_square)
 
-    def resign(self, side: str) -> None:
+    def resign(self, side: Side) -> None:
         """End the game with a win for the other side, or raise GameOverError or InvalidSideError."""
         if self.is_over():
             raise GameOverError("Cannot resign after the game is over.")

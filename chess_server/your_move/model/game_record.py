@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from datetime import date
 
+from your_move.model.game_types import Side
+
 
 @dataclass(frozen=True)
 class GameRecord:
@@ -14,6 +16,6 @@ class GameRecord:
     game_id: str
     initial_fen: str
     moves: tuple[str, ...]
-    resigned: str | None
+    resigned: Side | None
     started: date
     version: int

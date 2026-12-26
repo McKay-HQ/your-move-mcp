@@ -17,7 +17,6 @@ A failed call has `isError: true`. Its text says what went wrong and, where it h
 | --- | --- |
 | `invalid_fen` | The FEN is malformed or describes an illegal position |
 | `invalid_move` | The move is malformed or illegal in the current position |
-| `invalid_side` | The side is neither `white` nor `black` |
 | `game_over` | The game has already ended |
 | `stale_game` | The game changed since the client last saw it |
 | `unknown_game` | No game has this ID |

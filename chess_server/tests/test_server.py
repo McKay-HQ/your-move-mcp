@@ -59,6 +59,20 @@ class MCPServerTests(unittest.IsolatedAsyncioTestCase):
                     for name in properties.keys() - {"moves_seen"}:
                         self.assertEqual(properties[name]["type"], "string")
 
+    async def test_tools_publish_what_they_take_and_return(self) -> None:
+        state = {"game_id", "fen", "initial_fen", "custom_start", "side_to_move", "legal_moves", "history", "captured",
+                 "material", "is_over", "termination", "result"}
+        returned = {"get_pgn": {"game_id", "pgn"}, "show_board": state | {"player_side"}}
+        async with connect() as session:
+            tools = {tool.name: tool for tool in (await session.list_tools()).tools}
+        for name, tool in tools.items():
+            with self.subTest(tool=name):
+                fields = returned.get(name, state)
+                self.assertEqual(tool.outputSchema["properties"].keys(), fields)
+                self.assertEqual(set(tool.outputSchema["required"]), fields)
+        for name in ("resign", "show_board"):
+            self.assertEqual(tools[name].inputSchema["properties"]["side"]["enum"], ["white", "black"])
+
     async def test_show_board_links_to_the_board_view(self) -> None:
         async with connect() as session:
             tools = {tool.name: tool for tool in (await session.list_tools()).tools}
@@ -159,6 +173,7 @@ class MCPHTTPTests(unittest.TestCase):
     def test_wrong_arguments_are_named_in_the_error(self) -> None:
         for name, arguments, message in (
             ("show_board", {"game_id": "any", "side": "red"}, "side: Input should be 'white' or 'black'"),
+            ("resign", {"game_id": "any", "side": "red"}, "side: Input should be 'white' or 'black'"),
             ("make_move", {"game_id": "any"}, "uci: Field required"),
         ):
             with self.subTest(tool=name):
