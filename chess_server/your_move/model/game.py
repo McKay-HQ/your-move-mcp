@@ -13,6 +13,15 @@ from your_move.model.game_types import GameResult, Side
 class Game:
     """A single chess game, independent of MCP and model providers."""
 
+    _PIECE_VALUES: dict[chess.PieceType, int] = {
+        chess.PAWN: 1,
+        chess.KNIGHT: 3,
+        chess.BISHOP: 3,
+        chess.ROOK: 5,
+        chess.QUEEN: 9,
+        chess.KING: 0,  # Never traded.
+    }
+
     def __init__(self, game_id: str, fen: str | None = None) -> None:
         """Start from the standard position, or from a FEN, raising InvalidFenError if it is malformed or illegal."""
         self._game_id = game_id
@@ -130,24 +139,9 @@ class Game:
     def get_material(self) -> int:
         """Return White's lead in points, negative when Black leads. Counts the board, so promotions are included."""
         pieces = self._board.piece_map().values()
-        white = sum(self._piece_value(p) for p in pieces if p.color == chess.WHITE)
-        black = sum(self._piece_value(p) for p in pieces if p.color == chess.BLACK)
+        white = sum(self._PIECE_VALUES[p.piece_type] for p in pieces if p.color == chess.WHITE)
+        black = sum(self._PIECE_VALUES[p.piece_type] for p in pieces if p.color == chess.BLACK)
         return white - black
-
-    @staticmethod
-    def _piece_value(piece: chess.Piece) -> int:
-        """Return the piece's usual value. The king has none, because it is never traded."""
-        match piece.piece_type:
-            case chess.PAWN:
-                return 1
-            case chess.KNIGHT | chess.BISHOP:
-                return 3
-            case chess.ROOK:
-                return 5
-            case chess.QUEEN:
-                return 9
-            case _:
-                return 0
 
     def get_pgn(self) -> str:
         """Return the game as PGN, with its start date, result, and the reason it ended as a closing comment."""
