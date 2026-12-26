@@ -1,6 +1,6 @@
 """Store games in a MongoDB collection."""
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import logging
@@ -81,7 +81,7 @@ class MongoGameRepository(GameRepository):
 
     @staticmethod
     @contextmanager
-    def _hiding_database_errors() -> Iterator[None]:
+    def _hiding_database_errors() -> Generator[None, None, None]:
         """Log what MongoDB reports, which can include its address, and raise an error that players may see."""
         try:
             yield
