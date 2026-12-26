@@ -156,6 +156,23 @@ class MCPHTTPTests(unittest.TestCase):
         self.assertIs(result["isError"], True)
         self.assertEqual(result["structuredContent"]["error"]["code"], "invalid_fen")
 
+    def test_wrong_arguments_are_named_in_the_error(self) -> None:
+        for name, arguments, message in (
+            ("show_board", {"game_id": "any", "side": "red"}, "side: Input should be 'white' or 'black'"),
+            ("make_move", {"game_id": "any"}, "uci: Field required"),
+        ):
+            with self.subTest(tool=name):
+                result = self.rpc("tools/call", {"name": name, "arguments": arguments})
+                self.assertIs(result["isError"], True)
+                self.assertEqual(
+                    result["structuredContent"], {"error": {"code": "invalid_arguments", "message": message}},
+                )
+
+    def test_an_unknown_tool_is_named_in_the_error(self) -> None:
+        result = self.rpc("tools/call", {"name": "castle"})
+        self.assertIs(result["isError"], True)
+        self.assertIn("Unknown tool: castle", result["content"][0]["text"])
+
     def test_unexpected_errors_are_logged_and_hidden_from_the_client(self) -> None:
         with (patch.object(game_service, "get_game", side_effect=KeyError("secret-detail")),
               self.assertLogs("your_move", "ERROR") as logs):

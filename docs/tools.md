@@ -22,9 +22,8 @@ A failed call has `isError: true`. Its text says what went wrong and, where it h
 | `stale_game` | The game changed since the client last saw it |
 | `unknown_game` | No game has this ID |
 | `too_many_games` | Too many games were started in the last minute |
+| `invalid_arguments` | An argument is missing or has the wrong type or value |
 | `storage_unavailable` | The game database cannot be reached |
 | `internal_error` | An unexpected error, recorded in the server log |
-
-Arguments of the wrong type also fail with `isError: true`, but without a code, because the MCP SDK rejects them first.
 
 To play a game through the tools alone, ask a model in the host to start a game, play Black, and wait for you to supply White's moves. Have the model read the latest state and submit each of its moves through `make_move`, using one `game_id` until `is_over` is true.
