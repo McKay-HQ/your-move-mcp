@@ -73,6 +73,21 @@ class MCPServerTests(unittest.IsolatedAsyncioTestCase):
         for name in ("resign", "show_board"):
             self.assertEqual(tools[name].inputSchema["properties"]["side"]["enum"], ["white", "black"])
 
+    async def test_tools_have_titles_and_say_what_they_change(self) -> None:
+        expected = {  # Title, read-only, destructive
+            "start_game": ("Start game", False, False),
+            "get_game": ("Get game", True, False),
+            "make_move": ("Make move", False, False),
+            "get_pgn": ("Export game as PGN", True, False),
+            "resign": ("Resign game", False, True),
+            "show_board": ("Show board", True, False),
+        }
+        async with connect() as session:
+            tools = (await session.list_tools()).tools
+        actual = {t.name: (t.title, t.annotations.readOnlyHint, t.annotations.destructiveHint) for t in tools}
+        self.assertEqual(actual, expected)
+        self.assertEqual({tool.annotations.openWorldHint for tool in tools}, {False})
+
     async def test_show_board_links_to_the_board_view(self) -> None:
         async with connect() as session:
             tools = {tool.name: tool for tool in (await session.list_tools()).tools}

@@ -3,6 +3,7 @@
 import hashlib
 from pathlib import Path
 
+from mcp.types import ToolAnnotations
 from starlette.types import ASGIApp
 
 from your_move.config.settings import Settings
@@ -15,6 +16,12 @@ from your_move.transport.tool_server import ToolServer
 
 # Real requests are well under 1 KiB: a move, or a FEN to start from.
 MAX_REQUEST_BYTES = 64 * 1024
+
+# Hints that help chat apps decide when to ask the user first. Every tool works only on games stored here, so none
+# reaches the open world.
+READS = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
+WRITES = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
+CANNOT_BE_UNDONE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, openWorldHint=False)
 
 settings = Settings.load()
 mcp = ToolServer(
@@ -35,7 +42,7 @@ def http_app() -> ASGIApp:
     return RequestSizeLimit(mcp.streamable_http_app(), MAX_REQUEST_BYTES)
 
 
-@mcp.tool()
+@mcp.tool(title="Start game", annotations=WRITES)
 async def start_game(fen: str = "") -> GameState:
     """Start a chess game and return its ID and initial state.
 
@@ -44,7 +51,7 @@ async def start_game(fen: str = "") -> GameState:
     return await game_service.start_game(fen or None)
 
 
-@mcp.tool()
+@mcp.tool(title="Get game", annotations=READS)
 async def get_game(game_id: str) -> GameState:
     """Read the position, legal moves, history, game result, and termination reason.
 
@@ -54,7 +61,7 @@ async def get_game(game_id: str) -> GameState:
     return await game_service.get_game(game_id)
 
 
-@mcp.tool()
+@mcp.tool(title="Make move", annotations=WRITES)
 async def make_move(game_id: str, uci: str, moves_seen: int | None = None) -> GameState:
     """Submit a UCI move, such as e2e4 or e7e8q, to an existing game.
 
@@ -66,19 +73,21 @@ async def make_move(game_id: str, uci: str, moves_seen: int | None = None) -> Ga
     return await game_service.make_move(game_id, uci, moves_seen)
 
 
-@mcp.tool()
+@mcp.tool(title="Export game as PGN", annotations=READS)
 async def get_pgn(game_id: str) -> PgnExport:
     """Export a game as PGN for analysis tools, including its result and how it ended."""
     return await game_service.get_pgn(game_id)
 
 
-@mcp.tool()
+@mcp.tool(title="Resign game", annotations=CANNOT_BE_UNDONE)
 async def resign(game_id: str, side: Side) -> GameState:
     """Resign an ongoing game for the given side, white or black. The other side wins."""
     return await game_service.resign(game_id, side)
 
 
-@mcp.tool(meta={"ui": {"resourceUri": BOARD_URI}, "ui/resourceUri": BOARD_URI})
+@mcp.tool(
+    title="Show board", annotations=READS, meta={"ui": {"resourceUri": BOARD_URI}, "ui/resourceUri": BOARD_URI},
+)
 async def show_board(game_id: str, side: Side) -> ShownGame:
     """Show an interactive board for an existing game in the chat.
 
