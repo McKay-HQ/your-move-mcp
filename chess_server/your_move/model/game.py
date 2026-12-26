@@ -15,12 +15,7 @@ class Game:
     def __init__(self, game_id: str, fen: str | None = None) -> None:
         """Start from the standard position, or from a FEN, raising InvalidFenError if it is malformed or illegal."""
         self._game_id = game_id
-        try:
-            self._board = chess.Board(fen) if fen else chess.Board()
-        except ValueError as error:
-            raise InvalidFenError(str(error)) from error
-        if not self._board.is_valid():
-            raise InvalidFenError(f"Illegal position: {self._position_problems()}.")
+        self._board = self._create_board(fen)
         self._captures: list[chess.Piece] = []
         self._resigned: chess.Color | None = None
         self._started = date.today()
@@ -44,9 +39,23 @@ class Game:
         moves = tuple(move.uci() for move in self._board.move_stack)
         return GameRecord(self._game_id, self.get_initial_fen(), moves, resigned, self._started, self._version)
 
-    def _position_problems(self) -> str:
+    @classmethod
+    def _create_board(cls, fen: str | None) -> chess.Board:
+        """Return the standard board, or the one a FEN describes. Raise InvalidFenError if the FEN is unusable."""
+        if not fen:
+            return chess.Board()
+        try:
+            board = chess.Board(fen)
+        except ValueError as error:
+            raise InvalidFenError(str(error)) from error
+        if not board.is_valid():
+            raise InvalidFenError(f"Illegal position: {cls._position_problems(board)}.")
+        return board
+
+    @staticmethod
+    def _position_problems(board: chess.Board) -> str:
         """Name what makes the position illegal, such as 'no black king', so the sender can fix its FEN."""
-        return ", ".join(flag.name.replace("_", " ").lower() for flag in self._board.status())
+        return ", ".join(flag.name.replace("_", " ").lower() for flag in board.status())
 
     @property
     def game_id(self) -> str:
