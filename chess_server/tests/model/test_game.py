@@ -7,6 +7,7 @@ from unittest.mock import patch
 import chess
 
 from your_move.model.game import Game
+from your_move.model.game_error import GameOverError, InvalidFenError, InvalidMoveError, InvalidSideError
 
 
 class GameTests(unittest.TestCase):
@@ -59,7 +60,7 @@ class GameTests(unittest.TestCase):
         fen_before = game.get_fen()
         history_before = game.get_history()
 
-        with self.assertRaises(chess.IllegalMoveError):
+        with self.assertRaises(InvalidMoveError):
             game.make_move("e7e4")
 
         self.assertEqual(game.get_fen(), fen_before)
@@ -75,15 +76,28 @@ class GameTests(unittest.TestCase):
 
     def test_malformed_and_null_moves_leave_state_unchanged(self) -> None:
         game = Game("test-game")
-        for uci, error in (
-            ("e2e", chess.InvalidMoveError),
-            ("0000", ValueError),
-        ):
+        for uci in ("e2e", "0000"):
             with self.subTest(uci=uci):
-                with self.assertRaises(error):
+                with self.assertRaises(InvalidMoveError):
                     game.make_move(uci)
                 self.assertEqual(game.get_fen(), chess.STARTING_FEN)
                 self.assertEqual(game.get_history(), [])
+
+    def test_malformed_and_illegal_fens_are_rejected(self) -> None:
+        for fen in ("not a fen", "8/8/8/8/8/8/8/K7 w - - 0 1"):
+            with self.subTest(fen=fen), self.assertRaises(InvalidFenError):
+                Game("test-game", fen)
+
+    def test_resigning_needs_a_valid_side_and_ends_the_game(self) -> None:
+        game = Game("test-game")
+        with self.assertRaises(InvalidSideError):
+            game.resign("red")
+
+        game.resign("white")
+        with self.assertRaises(GameOverError):
+            game.make_move("e2e4")
+        with self.assertRaises(GameOverError):
+            game.resign("black")
 
     def test_accepts_castling_notation_normalized_by_the_parser(self) -> None:
         game = Game("test-game")

@@ -5,6 +5,7 @@ from datetime import date
 import chess
 import chess.pgn
 
+from your_move.model.game_error import GameOverError, InvalidFenError, InvalidMoveError, InvalidSideError
 from your_move.model.game_record import GameRecord
 
 
@@ -12,11 +13,14 @@ class Game:
     """A single chess game, independent of MCP and model providers."""
 
     def __init__(self, game_id: str, fen: str | None = None) -> None:
-        """Start from the standard position, or from a FEN, raising ValueError if the FEN is malformed or illegal."""
+        """Start from the standard position, or from a FEN, raising InvalidFenError if it is malformed or illegal."""
         self._game_id = game_id
-        self._board = chess.Board(fen) if fen else chess.Board()
+        try:
+            self._board = chess.Board(fen) if fen else chess.Board()
+        except ValueError as error:
+            raise InvalidFenError(str(error)) from error
         if not self._board.is_valid():
-            raise ValueError(f"Illegal position: {self._position_problems()}.")
+            raise InvalidFenError(f"Illegal position: {self._position_problems()}.")
         self._captures: list[chess.Piece] = []
         self._resigned: chess.Color | None = None
         self._started = date.today()
@@ -151,15 +155,15 @@ class Game:
         return sorted(move.uci() for move in self._board.legal_moves)
 
     def make_move(self, uci: str) -> None:
-        """Validate and apply a UCI move, or raise ValueError on rejection."""
+        """Validate and apply a UCI move, or raise GameOverError or InvalidMoveError."""
         if self.is_over():
-            raise ValueError("Cannot make a move after the game is over.")
-        if not isinstance(uci, str):
-            raise ValueError("Move must be a UCI string.")
-
-        move = self._board.parse_uci(uci)
+            raise GameOverError("Cannot make a move after the game is over.")
+        try:
+            move = self._board.parse_uci(uci)
+        except ValueError as error:
+            raise InvalidMoveError(str(error)) from error
         if not move:
-            raise ValueError(f"Null move not allowed: {uci!r}.")
+            raise InvalidMoveError(f"Null move not allowed: {uci!r}.")
 
         self._play(move)
 
@@ -177,9 +181,9 @@ class Game:
         return self._board.piece_at(move.to_square)
 
     def resign(self, side: str) -> None:
-        """End the game with a win for the other side, or raise ValueError on rejection."""
+        """End the game with a win for the other side, or raise GameOverError or InvalidSideError."""
         if self.is_over():
-            raise ValueError("Cannot resign after the game is over.")
+            raise GameOverError("Cannot resign after the game is over.")
         if side not in ("white", "black"):
-            raise ValueError(f"Side must be 'white' or 'black', got {side!r}.")
+            raise InvalidSideError(f"Side must be 'white' or 'black', got {side!r}.")
         self._resigned = chess.WHITE if side == "white" else chess.BLACK

@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 import chess
 
 from your_move.model.game import Game
+from your_move.model.game_error import GameError
 from your_move.repository.game_repository import GameRepository
 from your_move.repository.stale_game_error import StaleGameError
 
@@ -21,8 +22,8 @@ class GameService:
     async def start_game(self, fen: str | None = None) -> dict[str, object]:
         try:
             game = Game(self._repository.next_id(), fen)
-        except ValueError as exc:
-            return {"error": {"code": "invalid_fen", "message": f"{exc} Pass a legal FEN, or none for the standard start."}}
+        except GameError as exc:
+            return {"error": {"code": exc.code, "message": f"{exc} Pass a legal FEN, or none for the standard start."}}
         if await self._too_many_recent_games():
             message = "Too many games were started in the last minute. Try again in a minute."
             return {"error": {"code": "too_many_games", "message": message}}
@@ -43,13 +44,13 @@ class GameService:
 
     async def make_move(self, game_id: str, uci: str, moves_seen: int | None = None) -> dict[str, object]:
         """Play a move, unless moves_seen is given and differs from the number of moves played so far."""
-        return await self._apply(game_id, lambda game: game.make_move(uci), "invalid_move", moves_seen)
+        return await self._apply(game_id, lambda game: game.make_move(uci), moves_seen)
 
     async def resign(self, game_id: str, side: str) -> dict[str, object]:
-        return await self._apply(game_id, lambda game: game.resign(side), "invalid_side")
+        return await self._apply(game_id, lambda game: game.resign(side))
 
     async def _apply(
-        self, game_id: str, action: Callable[[Game], None], invalid_code: str, moves_seen: int | None = None
+        self, game_id: str, action: Callable[[Game], None], moves_seen: int | None = None
     ) -> dict[str, object]:
         game = await self._repository.find_by_id(game_id)
         if game is None:
@@ -58,13 +59,8 @@ class GameService:
             return await self._stale_game(game_id)
         try:
             action(game)
-        except ValueError as exc:
-            state = self._game_state(game)
-            code = "game_over" if state["is_over"] else invalid_code
-            return {
-                **state,
-                "error": {"code": code, "message": str(exc)},
-            }
+        except GameError as exc:
+            return {**self._game_state(game), "error": {"code": exc.code, "message": str(exc)}}
         try:
             await self._repository.save(game)
         except StaleGameError:
