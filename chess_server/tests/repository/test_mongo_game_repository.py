@@ -112,6 +112,7 @@ class MongoGameRepositoryTests(MongoTestCase):
             ("create", lambda: repository.create(game)),
             ("find", lambda: repository.find_by_id(game.game_id)),
             ("save", lambda: repository.save(game)),
+            ("count", lambda: repository.count_created_since(datetime.now(timezone.utc))),
         ):
             with self.subTest(name), self.assertLogs(level="ERROR") as logs:
                 with self.assertRaises(GameStorageError) as raised:
