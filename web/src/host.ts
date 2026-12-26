@@ -1,25 +1,36 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
-import type { GameState, PgnResponse, ToolResponse } from "./game/types";
+import type { GameError, GameState, PgnResponse } from "./game/types";
 
 type ToolResult = Awaited<ReturnType<App["callServerTool"]>>;
 
-/** Call a chess server tool through the host and return its structured response. */
-export async function callGameTool<T = ToolResponse>(app: App, name: string, args: Record<string, unknown>): Promise<T> {
+/** An error the chess server explained. Its message is written for the player. */
+export class ToolError extends Error {
+  constructor(message: string, readonly code: string) {
+    super(message);
+  }
+}
+
+/** Call a chess server tool through the host and return its structured response, or throw if it failed. */
+export async function callGameTool<T = GameState>(app: App, name: string, args: Record<string, unknown>): Promise<T> {
   return readResponse<T>(await app.callServerTool({ name, arguments: args }));
 }
 
 /** Return a game as PGN, or throw if the server does not have it. */
 export async function getPgn(app: App, gameId: string): Promise<string> {
-  const response = await callGameTool<PgnResponse>(app, "get_pgn", { game_id: gameId });
-  if ("error" in response) throw new Error(response.error.message ?? response.error.code);
-  return response.pgn;
+  return (await callGameTool<PgnResponse>(app, "get_pgn", { game_id: gameId })).pgn;
 }
 
-/** Return a tool result's structured response, or throw the reason the tool failed, which hosts report in the result. */
-export function readResponse<T = ToolResponse>(result: ToolResult): T {
+/**
+ * Return a tool result's structured response. Throw a ToolError if the server explained the failure, or a plain Error if
+ * the host passed on only text, which it may have wrapped in its own.
+ */
+export function readResponse<T = GameState>(result: ToolResult): T {
+  // Old chats may hold results from when the server sent an error without marking the call as failed.
+  const { error } = (result.structuredContent ?? {}) as { error?: GameError };
+  if (error?.message) throw new ToolError(error.message, error.code);
   if (result.isError || !result.structuredContent) {
-    const reason = result.content?.map((part) => (part.type === "text" ? part.text : "")).join(" ").trim();
-    throw new Error(reason || "The chess server returned no game.");
+    const text = result.content?.map((part) => (part.type === "text" ? part.text : "")).join(" ").trim();
+    throw new Error(text || "The chess server returned no game.");
   }
   return result.structuredContent as unknown as T;
 }
@@ -37,7 +48,14 @@ export async function handTurnToModel(app: App, state: GameState): Promise<void>
   if (result.isError) throw new Error("The host refused the message.");
 }
 
-/** Return a failure's message for the player, without the "Error:" prefix. */
-export function reasonFor(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+/** Whether the server no longer has the game, so asking again cannot help. */
+export function isUnknownGame(error: unknown): boolean {
+  return error instanceof ToolError && error.code === "unknown_game";
+}
+
+/** Return the server's message for the player, or the fallback for any other failure, whose details go to the console. */
+export function reasonFor(error: unknown, fallback: string): string {
+  if (error instanceof ToolError) return error.message;
+  console.error(error);
+  return fallback;
 }

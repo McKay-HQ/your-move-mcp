@@ -6,12 +6,14 @@ import os
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import get_default_environment, stdio_client
 from starlette.testclient import TestClient
 
-from your_move.server import MAX_REQUEST_BYTES, http_app
+from your_move.repository.game_storage_error import GameStorageError
+from your_move.server import MAX_REQUEST_BYTES, game_service, http_app
 
 
 @asynccontextmanager
@@ -85,14 +87,15 @@ class MCPServerTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(updated["history"], ["e4"])
             self.assertEqual(await call(session, "get_game", game_id=game_id), updated)
 
-            rejected = await call(session, "make_move", game_id=game_id, uci="e7e4")
-            self.assertEqual(rejected.pop("error")["code"], "invalid_move")
-            self.assertEqual(rejected, updated)
+            rejected = await session.call_tool("make_move", {"game_id": game_id, "uci": "e7e4"})
+            self.assertTrue(rejected.isError)
+            self.assertEqual(rejected.structuredContent["error"]["code"], "invalid_move")
+            self.assertIn("Call get_game", rejected.content[0].text)
+            self.assertNotIn("get_game", rejected.structuredContent["error"]["message"])
             self.assertEqual(await call(session, "get_game", game_id=game_id), updated)
 
             for uci in ("f7f6", "d2d4", "g7g5", "d1h5"):
                 finished = await call(session, "make_move", game_id=game_id, uci=uci)
-                self.assertNotIn("error", finished)
 
             self.assertEqual(finished["history"], ["e4", "f6", "d4", "g5", "Qh5#"])
             self.assertIs(finished["is_over"], True)
@@ -136,6 +139,40 @@ class MCPHTTPTests(unittest.TestCase):
         current = self.rpc("tools/call", {"name": "get_game", "arguments": {"game_id": game_id}})["structuredContent"]
         self.assertEqual(current, move)
         self.assertEqual(current["history"], ["e4"])
+
+    def test_every_tool_reports_an_unknown_game_as_an_error(self) -> None:
+        for name, arguments in (("get_game", {}), ("get_pgn", {}), ("make_move", {"uci": "e2e4"}),
+                                ("resign", {"side": "white"}), ("show_board", {"side": "white"})):
+            with self.subTest(tool=name):
+                result = self.rpc("tools/call", {"name": name, "arguments": {"game_id": "missing", **arguments}})
+                self.assertIs(result["isError"], True)
+                self.assertEqual(
+                    result["structuredContent"],
+                    {"error": {"code": "unknown_game", "message": "No game with ID 'missing'."}},
+                )
+
+    def test_an_illegal_start_is_reported_as_an_error(self) -> None:
+        result = self.rpc("tools/call", {"name": "start_game", "arguments": {"fen": "not a fen"}})
+        self.assertIs(result["isError"], True)
+        self.assertEqual(result["structuredContent"]["error"]["code"], "invalid_fen")
+
+    def test_unexpected_errors_are_logged_and_hidden_from_the_client(self) -> None:
+        with (patch.object(game_service, "get_game", side_effect=KeyError("secret-detail")),
+              self.assertLogs("your_move", "ERROR") as logs):
+            result = self.rpc("tools/call", {"name": "get_game", "arguments": {"game_id": "any"}})
+        self.assertIs(result["isError"], True)
+        self.assertEqual(result["structuredContent"]["error"]["code"], "internal_error")
+        self.assertNotIn("secret-detail", json.dumps(result))
+        self.assertIn("Traceback", logs.output[0])
+        self.assertIn("secret-detail", logs.output[0])
+
+    def test_database_errors_keep_their_own_code_and_message(self) -> None:
+        with patch.object(game_service, "get_game", side_effect=GameStorageError):
+            result = self.rpc("tools/call", {"name": "get_game", "arguments": {"game_id": "any"}})
+        self.assertIs(result["isError"], True)
+        self.assertEqual(
+            result["structuredContent"]["error"], {"code": "storage_unavailable", "message": str(GameStorageError())},
+        )
 
     def test_requests_from_other_origins_are_refused(self) -> None:
         rejected = self.client.post("/mcp", json={}, headers={**self.HEADERS, "Origin": "https://untrusted.example"})

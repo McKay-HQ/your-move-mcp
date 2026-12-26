@@ -2,6 +2,7 @@
 
 export type Side = "white" | "black";
 
+/** Why a tool call failed, sent with the failed result. */
 export interface GameError {
   code: string;
   message?: string;
@@ -23,19 +24,14 @@ export interface GameState {
   is_over: boolean;
   termination: string | null;
   result: string;
-  error?: GameError;
   /** Set only by show_board: the color the user plays. */
   player_side?: Side;
 }
 
-/** An unknown game ID returns only the ID and an error. */
-export type ToolResponse = GameState | { game_id: string; error: GameError };
-
-/** What get_pgn returns: the finished or ongoing game as PGN, or an error for an unknown game ID. */
-export type PgnResponse = { game_id: string; pgn: string } | { game_id: string; error: GameError };
-
-export function isGameState(response: ToolResponse): response is GameState {
-  return "fen" in response;
+/** What get_pgn returns: the finished or ongoing game as PGN. */
+export interface PgnResponse {
+  game_id: string;
+  pgn: string;
 }
 
 export function otherSide(side: Side): Side {

@@ -7,7 +7,7 @@ import { MaterialRow } from "./components/MaterialRow";
 import { MoveList } from "./components/MoveList";
 import { PgnExport } from "./components/PgnExport";
 import { SendPrompt } from "./components/SendPrompt";
-import { otherSide, type GameState, type Side, type ToolResponse } from "./game/types";
+import { otherSide, type GameState, type Side } from "./game/types";
 import { readResponse, reasonFor } from "./host";
 import { useGame, type SendStatus } from "./useGame";
 import { useOpenInFocus } from "./useOpenInFocus";
@@ -15,7 +15,7 @@ import { useOpenInFocus } from "./useOpenInFocus";
 const DISPLAY_MODES: DisplayMode[] = ["inline", "fullscreen", "pip"];
 
 export function BoardApp() {
-  const [shown, setShown] = useState<ToolResponse | null>(null);
+  const [shown, setShown] = useState<GameState | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [hostContext, setHostContext] = useState<McpUiHostContext>({});
   const { app, isConnected, error } = useApp({
@@ -26,7 +26,7 @@ export function BoardApp() {
         try {
           setShown(readResponse(result));
         } catch (error) {
-          setFailure(reasonFor(error));
+          setFailure(reasonFor(error, "Could not load the game. Ask for the board again in the chat."));
         }
       };
       created.onhostcontextchanged = (changes) => setHostContext((current) => ({ ...current, ...changes }));

@@ -12,7 +12,7 @@ export function PgnExport({ app, gameId }: { app: App; gameId: string }) {
     let alive = true;
     getPgn(app, gameId)
       .then((loaded) => alive && setPgn(loaded))
-      .catch((error) => alive && setStatus(`Could not load the PGN: ${reasonFor(error)}`));
+      .catch((error) => alive && setStatus(`Could not load the PGN: ${reasonFor(error, "ask for it in the chat.")}`));
     return () => {
       alive = false;
     };

@@ -1,9 +1,13 @@
-"""The error for a save based on an outdated copy of a game."""
+"""The error for acting on an outdated copy of a game."""
+
+from your_move.model.game_error import GameError
 
 
-class StaleGameError(Exception):
-    """Raised when a game changed in storage after the copy being saved was loaded."""
+class StaleGameError(GameError):
+    """Raised when a game changed after the client last saw it, or after the copy being saved was loaded."""
 
-    def __init__(self, game_id: str) -> None:
-        super().__init__(f"Game {game_id!r} changed since it was loaded.")
-        self.game_id = game_id
+    code = "stale_game"
+    recovery = "Call get_game for the current position."
+
+    def __init__(self) -> None:
+        super().__init__("The game has changed since you last saw it. Look at the new position and try again.")

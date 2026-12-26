@@ -11,6 +11,7 @@ from your_move.config.settings import Settings
 from your_move.repository.mongo_game_repository import MongoGameRepository
 from your_move.service.game_service import GameService
 from your_move.transport.request_size_limit import RequestSizeLimit
+from your_move.transport.tool_error_handler import ToolErrorHandler
 
 # Real requests are well under 1 KiB: a move, or a FEN to start from.
 MAX_REQUEST_BYTES = 64 * 1024
@@ -35,6 +36,7 @@ def http_app() -> ASGIApp:
 
 
 @mcp.tool()
+@ToolErrorHandler.handle
 async def start_game(fen: str = "") -> dict[str, object]:
     """Start a chess game and return its ID and initial state.
 
@@ -44,6 +46,7 @@ async def start_game(fen: str = "") -> dict[str, object]:
 
 
 @mcp.tool()
+@ToolErrorHandler.handle
 async def get_game(game_id: str) -> dict[str, object]:
     """Read the position, legal moves, history, game result, and termination reason.
 
@@ -54,30 +57,34 @@ async def get_game(game_id: str) -> dict[str, object]:
 
 
 @mcp.tool()
+@ToolErrorHandler.handle
 async def make_move(game_id: str, uci: str, moves_seen: int | None = None) -> dict[str, object]:
     """Submit a UCI move, such as e2e4 or e7e8q, to an existing game.
 
     Play only your own side, and only when side_to_move is your side, unless the user asks you to move for them.
 
     moves_seen is optional: the length of history in the position you chose the move from. If the game has
-    changed since, the move is not played, and the stale_game error comes with the current position.
+    changed since, the move is not played: call get_game for the current position and choose again.
     """
     return await game_service.make_move(game_id, uci, moves_seen)
 
 
 @mcp.tool()
+@ToolErrorHandler.handle
 async def get_pgn(game_id: str) -> dict[str, object]:
     """Export a game as PGN for analysis tools, including its result and how it ended."""
     return await game_service.get_pgn(game_id)
 
 
 @mcp.tool()
+@ToolErrorHandler.handle
 async def resign(game_id: str, side: str) -> dict[str, object]:
     """Resign an ongoing game for the given side, white or black. The other side wins."""
     return await game_service.resign(game_id, side)
 
 
 @mcp.tool(meta={"ui": {"resourceUri": BOARD_URI}, "ui/resourceUri": BOARD_URI})
+@ToolErrorHandler.handle
 async def show_board(game_id: str, side: Literal["white", "black"]) -> dict[str, object]:
     """Show an interactive board for an existing game in the chat.
 

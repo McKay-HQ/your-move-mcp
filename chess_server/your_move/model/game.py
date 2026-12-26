@@ -101,6 +101,10 @@ class Game:
         """Return the FEN the game started from, which is the standard start unless one was given."""
         return self._board.root().fen()
 
+    def has_custom_start(self) -> bool:
+        """Return whether the game started from a position other than the standard one."""
+        return self.get_initial_fen() != chess.STARTING_FEN
+
     def count_moves(self) -> int:
         """Return how many moves were played since the initial FEN."""
         return len(self._board.move_stack)

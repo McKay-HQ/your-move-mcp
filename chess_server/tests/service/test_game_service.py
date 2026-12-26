@@ -6,8 +6,12 @@ import chess
 from pymongo.asynchronous.collection import AsyncCollection
 
 from your_move.model.game import Game
-from your_move.service.game_service import GameService
+from your_move.model.game_error import GameOverError, InvalidFenError, InvalidMoveError, InvalidSideError
 from your_move.repository.mongo_game_repository import MongoGameRepository
+from your_move.repository.stale_game_error import StaleGameError
+from your_move.service.game_service import GameService
+from your_move.service.too_many_games_error import TooManyGamesError
+from your_move.service.unknown_game_error import UnknownGameError
 from tests.mongo_support import MongoTestCase
 
 
@@ -61,15 +65,16 @@ class GameServiceTests(MongoTestCase):
     async def test_game_creation_is_limited_per_minute_for_all_players_together(self) -> None:
         limited = GameService(MongoGameRepository(self.games), games_per_minute=2)
         for _ in range(2):
-            self.assertNotIn("error", await limited.start_game())
+            await limited.start_game()
 
-        refused = await limited.start_game()
-        self.assertEqual(refused["error"]["code"], "too_many_games")
+        with self.assertRaises(TooManyGamesError):
+            await limited.start_game()
         self.assertEqual(await self.games.count_documents({}), 2)
 
         a_minute_ago = datetime.now(timezone.utc) - timedelta(minutes=1, seconds=1)
         await self.games.update_many({}, {"$set": {"created_at": a_minute_ago}})
-        self.assertNotIn("error", await limited.start_game())
+        await limited.start_game()
+        self.assertEqual(await self.games.count_documents({}), 3)
 
     async def test_services_sharing_the_database_play_the_same_game(self) -> None:
         # Hosts such as Claude Desktop send the model's calls and the board's calls to separate server processes.
@@ -81,14 +86,13 @@ class GameServiceTests(MongoTestCase):
 
         self.assertEqual((await board_side.get_game(game_id))["history"], ["e4", "e5"])
 
-    async def test_move_from_an_outdated_position_is_rejected_with_the_current_one(self) -> None:
+    async def test_move_from_an_outdated_position_is_rejected(self) -> None:
         game_id = (await self.service.start_game())["game_id"]
         racing = GameService(RacingRepository(self.games, competing_move="e2e4"))
 
-        state = await racing.make_move(game_id, "d2d4")
+        with self.assertRaises(StaleGameError):
+            await racing.make_move(game_id, "d2d4")
 
-        self.assertEqual(state["error"]["code"], "stale_game")
-        self.assertEqual(state["history"], ["e4"])
         self.assertEqual((await self.service.get_game(game_id))["history"], ["e4"])
 
     async def test_move_chosen_from_a_position_seen_earlier_is_rejected(self) -> None:
@@ -96,13 +100,11 @@ class GameServiceTests(MongoTestCase):
         for uci in ("e2e4", "e7e5", "g1f3", "b8c6"):
             current = await self.service.make_move(game_id, uci)
 
-        rejected = await self.service.make_move(game_id, "d2d4", moves_seen=2)
+        with self.assertRaises(StaleGameError):
+            await self.service.make_move(game_id, "d2d4", moves_seen=2)
 
-        self.assertEqual(rejected.pop("error")["code"], "stale_game")
-        self.assertEqual(rejected, current)
         self.assertEqual(await self.service.get_game(game_id), current)
         accepted = await self.service.make_move(game_id, "d2d4", moves_seen=4)
-        self.assertNotIn("error", accepted)
         self.assertEqual(accepted["history"], ["e4", "e5", "Nf3", "Nc6", "d4"])
 
     async def test_start_game_returns_distinct_and_independent_games(self) -> None:
@@ -154,10 +156,9 @@ class GameServiceTests(MongoTestCase):
             ("4k3/8/8/8/8/8/8/K3Q3 w - - 0 1", "opposite check"),
         ):
             with self.subTest(fen=fen):
-                state = await self.service.start_game(fen)
-                self.assertNotIn("game_id", state)
-                self.assertEqual(state["error"]["code"], "invalid_fen")
-                self.assertIn(detail, state["error"]["message"])
+                with self.assertRaisesRegex(InvalidFenError, detail):
+                    await self.service.start_game(fen)
+        self.assertEqual(await self.games.count_documents({}), 0)
 
     async def test_start_from_a_finished_position_reports_it_over(self) -> None:
         state = await self.service.start_game("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1")
@@ -165,20 +166,23 @@ class GameServiceTests(MongoTestCase):
         self.assertEqual((state["termination"], state["result"], state["legal_moves"]), ("stalemate", "1/2-1/2", []))
 
     async def test_unknown_game_is_rejected(self) -> None:
-        message = "No game with ID 'missing'. Call start_game to create one."
-        expected = {"game_id": "missing", "error": {"code": "unknown_game", "message": message}}
-        self.assertEqual(await self.service.get_game("missing"), expected)
-        self.assertEqual(await self.service.make_move("missing", "e2e4"), expected)
+        for request in (
+            self.service.get_game("missing"),
+            self.service.get_pgn("missing"),
+            self.service.make_move("missing", "e2e4"),
+            self.service.resign("missing", "white"),
+        ):
+            with self.assertRaisesRegex(UnknownGameError, "No game with ID 'missing'"):
+                await request
 
     async def test_rejected_move_preserves_state_and_allows_retry(self) -> None:
         game_id = (await self.service.start_game())["game_id"]
-        rejected_promotion = await self.service.make_move(game_id, "e2e4q")
-        self.assertEqual(rejected_promotion["error"]["code"], "invalid_move")
+        with self.assertRaises(InvalidMoveError):
+            await self.service.make_move(game_id, "e2e4q")
 
         before = await self.service.make_move(game_id, "f2f3")
-        rejected = await self.service.make_move(game_id, "e7e4")
-        self.assertEqual(rejected.pop("error")["code"], "invalid_move")
-        self.assertEqual(rejected, before)
+        with self.assertRaises(InvalidMoveError):
+            await self.service.make_move(game_id, "e7e4")
         self.assertEqual(await self.service.get_game(game_id), before)
 
         updated = await self.service.make_move(game_id, "e7e5")
@@ -193,17 +197,16 @@ class GameServiceTests(MongoTestCase):
         self.assertEqual(finished["termination"], "checkmate")
         self.assertEqual(finished["result"], "0-1")
 
-        rejected = await self.service.make_move(game_id, "g4g5")
-        self.assertEqual(rejected.pop("error")["code"], "game_over")
-        self.assertEqual(rejected, finished)
+        with self.assertRaises(GameOverError):
+            await self.service.make_move(game_id, "g4g5")
         self.assertEqual(await self.service.get_game(game_id), finished)
 
     async def test_resignation_ends_the_game_for_the_other_side(self) -> None:
         game_id = (await self.service.start_game())["game_id"]
         before = await self.service.make_move(game_id, "e2e4")
-        rejected = await self.service.resign(game_id, "red")
-        self.assertEqual(rejected.pop("error")["code"], "invalid_side")
-        self.assertEqual(rejected, before)
+        with self.assertRaises(InvalidSideError):
+            await self.service.resign(game_id, "red")
+        self.assertEqual(await self.service.get_game(game_id), before)
 
         resigned = await self.service.resign(game_id, "white")
         self.assertIs(resigned["is_over"], True)
@@ -212,14 +215,13 @@ class GameServiceTests(MongoTestCase):
         self.assertEqual(resigned["legal_moves"], [])
         self.assertEqual(resigned["history"], ["e4"])
 
-        for rejected in (await self.service.make_move(game_id, "e7e5"), await self.service.resign(game_id, "black")):
-            self.assertEqual(rejected.pop("error")["code"], "game_over")
-            self.assertEqual(rejected, resigned)
+        for request in (self.service.make_move(game_id, "e7e5"), self.service.resign(game_id, "black")):
+            with self.assertRaises(GameOverError):
+                await request
         self.assertEqual(await self.service.get_game(game_id), resigned)
 
         other_id = (await self.service.start_game())["game_id"]
         self.assertEqual((await self.service.resign(other_id, "black"))["result"], "1-0")
-        self.assertEqual((await self.service.resign("missing", "white"))["error"]["code"], "unknown_game")
 
     async def test_stalemate_reports_draw_and_rejects_further_moves(self) -> None:
         game_id = (await self.service.start_game())["game_id"]
@@ -229,15 +231,14 @@ class GameServiceTests(MongoTestCase):
             "b8c8", "f7g6", "c8e6",
         ):
             state = await self.service.make_move(game_id, uci)
-            self.assertNotIn("error", state)
 
         self.assertIs(state["is_over"], True)
         self.assertEqual(state["termination"], "stalemate")
         self.assertEqual(state["result"], "1/2-1/2")
         self.assertEqual(state["legal_moves"], [])
-        rejected = await self.service.make_move(game_id, "g6h6")
-        self.assertEqual(rejected.pop("error")["code"], "game_over")
-        self.assertEqual(rejected, state)
+        with self.assertRaises(GameOverError):
+            await self.service.make_move(game_id, "g6h6")
+        self.assertEqual(await self.service.get_game(game_id), state)
 
     async def test_pgn_export_reports_moves_result_and_termination(self) -> None:
         mated = (await self.service.start_game())["game_id"]
@@ -262,14 +263,12 @@ class GameServiceTests(MongoTestCase):
         pgn = (await self.service.get_pgn(ongoing))["pgn"]
         self.assertNotIn("Termination", pgn)
         self.assertTrue(pgn.endswith("1. e4 *"))
-        self.assertEqual((await self.service.get_pgn("missing"))["error"]["code"], "unknown_game")
 
     async def test_threefold_repetition_ends_the_game_only_once_reached(self) -> None:
         game_id = (await self.service.start_game())["game_id"]
         shuffle = ["g1f3", "g8f6", "f3g1", "f6g8"] * 2
         for uci in shuffle[:-1]:
             state = await self.service.make_move(game_id, uci)
-            self.assertNotIn("error", state)
         self.assertIs(state["is_over"], False)
 
         drawn = await self.service.make_move(game_id, shuffle[-1])
@@ -277,16 +276,15 @@ class GameServiceTests(MongoTestCase):
         self.assertEqual(drawn["termination"], "threefold_repetition")
         self.assertEqual(drawn["result"], "1/2-1/2")
         self.assertEqual(drawn["legal_moves"], [])
-        rejected = await self.service.make_move(game_id, "g1f3")
-        self.assertEqual(rejected.pop("error")["code"], "game_over")
-        self.assertEqual(rejected, drawn)
+        with self.assertRaises(GameOverError):
+            await self.service.make_move(game_id, "g1f3")
+        self.assertEqual(await self.service.get_game(game_id), drawn)
 
     async def test_fifty_move_rule_ends_the_game_after_one_hundred_quiet_halfmoves(self) -> None:
         game_id = (await self.service.start_game())["game_id"]
         moves = quiet_moves_without_repetition(100)
         for uci in moves[:-1]:
             state = await self.service.make_move(game_id, uci)
-            self.assertNotIn("error", state)
         self.assertIs(state["is_over"], False)
 
         drawn = await self.service.make_move(game_id, moves[-1])
@@ -298,13 +296,12 @@ class GameServiceTests(MongoTestCase):
         game_id = (await self.service.start_game())["game_id"]
         for uci in ("a2a4", "h7h5", "a4a5", "h5h4", "a5a6", "h4h3", "a6b7", "h3g2"):
             state = await self.service.make_move(game_id, uci)
-            self.assertNotIn("error", state)
 
         moves = {move for move in state["legal_moves"] if move.startswith("b7a8")}
         self.assertEqual(moves, {"b7a8q", "b7a8r", "b7a8b", "b7a8n"})
-        rejected = await self.service.make_move(game_id, "b7a8")
-        self.assertEqual(rejected.pop("error")["code"], "invalid_move")
-        self.assertEqual(rejected, state)
+        with self.assertRaises(InvalidMoveError):
+            await self.service.make_move(game_id, "b7a8")
+        self.assertEqual(await self.service.get_game(game_id), state)
 
         promoted = await self.service.make_move(game_id, "b7a8n")
         self.assertEqual(promoted["history"][-1], "bxa8=N")
@@ -314,7 +311,6 @@ class GameServiceTests(MongoTestCase):
         game_id = (await self.service.start_game())["game_id"]
         for uci in ("e2e4", "a7a6", "e4e5", "d7d5"):
             state = await self.service.make_move(game_id, uci)
-            self.assertNotIn("error", state)
 
         self.assertIn("e5d6", state["legal_moves"])
         self.assertEqual(chess.Board(state["fen"]).ep_square, chess.D6)

@@ -61,7 +61,7 @@ class MongoGameRepository(GameRepository):
         with self._hiding_database_errors():
             result = await self._games.update_one({"_id": record.game_id, "version": record.version}, {"$set": document})
         if result.matched_count == 0:
-            raise StaleGameError(record.game_id)
+            raise StaleGameError
 
     async def count_created_since(self, cutoff: datetime) -> int:
         with self._hiding_database_errors():
