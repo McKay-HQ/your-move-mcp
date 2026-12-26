@@ -15,6 +15,9 @@ const start: GameState = {
 const afterMyMove: GameState = { ...start, fen: "after e4", side_to_move: "black", history: ["e4"] };
 const afterReply: GameState = { ...start, fen: "after e5", history: ["e4", "e5"] };
 
+/** What a chat app was seen to pass on when the server refused a move: the text wrapped in its own, and no code. */
+const WRAPPED = `{"detail":"Error code: INVALID_ARGUMENT; Error: RuntimeException: Error calling MCP tool: [TextContent(type='text', text='Cannot make a move after the game is over. Call get_game for the result, or start_game for a new game.', annotations=None, meta=None)]"}`;
+
 /** Stands in for the chat app, which cannot run in a test. `server` is the game the chess server holds. */
 class FakeHost {
   server: GameState = start;
@@ -35,6 +38,10 @@ class FakeHost {
     return { content: [], structuredContent: { ...structuredContent } } as object;
   }
 
+  refusal(code: string, message: string) {
+    return { ...this.failure(`${message} Call get_game.`), structuredContent: { error: { code, message } } };
+  }
+
   failure(text: string) {
     return { isError: true, content: [{ type: "text", text }] };
   }
@@ -45,12 +52,14 @@ describe("useGame", () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => {});
     host = new FakeHost();
   });
 
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   function showBoard() {
@@ -122,7 +131,7 @@ describe("useGame", () => {
   it("reports a game the server no longer has, and stops polling", async () => {
     const board = showBoard();
     host.callServerTool.mockImplementation(async () =>
-      host.reply({ game_id: "g1", error: { code: "unknown_game", message: "No game with ID 'g1'." } }));
+      host.refusal("unknown_game", "No game with ID 'g1'."));
     await wait(POLL);
     expect(board.current.notice).toBe("No game with ID 'g1'.");
     expect(board.current.stalled).toBe(true);
@@ -135,7 +144,17 @@ describe("useGame", () => {
     const board = showBoard();
     host.callServerTool.mockRejectedValueOnce(new Error("Connection lost"));
     await wait(POLL);
-    expect(board.current.notice).toContain("Connection lost");
+    expect(board.current.notice).toBe("Could not check the game. Trying again…");
+    await wait(POLL);
+    expect(board.current.notice).toBeNull();
+  });
+
+  it("keeps polling after an error that may pass", async () => {
+    const board = showBoard();
+    host.callServerTool.mockResolvedValueOnce(host.refusal("storage_unavailable", "Database unavailable."));
+    await wait(POLL);
+    expect(board.current.notice).toBe("Database unavailable.");
+    expect(board.current.stalled).toBe(false);
     await wait(POLL);
     expect(board.current.notice).toBeNull();
   });
@@ -143,7 +162,7 @@ describe("useGame", () => {
   it("keeps the reason a move was rejected while polling", async () => {
     const board = showBoard();
     host.callServerTool.mockResolvedValueOnce(
-      host.reply({ ...start, error: { code: "invalid_move", message: "Illegal move." } }));
+      host.refusal("invalid_move", "Illegal move."));
     await act(() => board.current.play("e2e5"));
     await wait(POLL * 3);
     expect(board.current.notice).toBe("Illegal move.");
@@ -152,10 +171,10 @@ describe("useGame", () => {
 
   it("tells the server which position the move was chosen from, and shows the new one if it is out of date", async () => {
     const board = showBoard();
-    host.callServerTool.mockResolvedValueOnce(
-      host.reply({ ...afterReply, error: { code: "stale_game", message: "The game has changed." } }));
+    host.server = afterReply;
+    host.callServerTool.mockResolvedValueOnce(host.refusal("stale_game", "The game has changed."));
     await act(() => board.current.play("e2e4"));
-    expect(host.callServerTool).toHaveBeenLastCalledWith({
+    expect(host.callServerTool).toHaveBeenCalledWith({
       name: "make_move", arguments: { game_id: "g1", uci: "e2e4", moves_seen: 0 },
     });
     expect(board.current.game?.history).toEqual(["e4", "e5"]);
@@ -165,13 +184,12 @@ describe("useGame", () => {
 
   describe("when the reply to a move arrives late", () => {
     const afterResigning: GameState = { ...afterMyMove, is_over: true, termination: "resignation", result: "0-1" };
-    const stale = { ...afterMyMove, error: { code: "stale_game", message: "The game has changed." } };
 
     /** Play a move whose reply is held back while the board receives another state, then deliver the reply. */
-    async function replyAfter(shown: GameState, reply: object) {
+    async function replyAfter(shown: GameState, reply: (host: FakeHost) => object) {
       const board = showBoard();
       let deliver = () => {};
-      host.callServerTool.mockImplementationOnce(() => new Promise((resolve) => (deliver = () => resolve(host.reply(reply)))));
+      host.callServerTool.mockImplementationOnce(() => new Promise((resolve) => (deliver = () => resolve(reply(host)))));
       act(() => void board.current.play("e2e4"));
       host.server = shown;
       if (shown.game_id === start.game_id) await wait(POLL);
@@ -180,11 +198,15 @@ describe("useGame", () => {
       return board;
     }
 
+    const accepted = (host: FakeHost) => host.reply(afterMyMove);
+    const refused = (host: FakeHost) => host.refusal("stale_game", "The game has changed.");
+
     it.each([
-      ["keeps a newer position", afterReply, afterMyMove],
-      ["keeps a game that has ended", afterResigning, afterMyMove],
-      ["keeps a newer position when the move was refused", afterReply, stale],
-      ["keeps another game shown since", { ...start, game_id: "g2" }, afterMyMove],
+      ["keeps a newer position", afterReply, accepted],
+      ["keeps a game that has ended", afterResigning, accepted],
+      ["keeps a newer position when the move was refused", afterReply, refused],
+      ["keeps another game shown since", { ...start, game_id: "g2" }, accepted],
+      ["keeps another game shown since when the move was refused", { ...start, game_id: "g2" }, refused],
     ])("%s", async (_name, shown, reply) => {
       const board = await replyAfter(shown, reply);
       expect(board.current.game).toEqual(shown);
@@ -193,11 +215,46 @@ describe("useGame", () => {
     });
   });
 
-  it("shows why a tool failed", async () => {
-    const board = showBoard();
-    host.callServerTool.mockResolvedValueOnce(host.failure("Database unavailable"));
-    await act(() => board.current.play("e2e4"));
-    expect(board.current.notice).toContain("Database unavailable");
+  describe("when the chat app hides the server's reason", () => {
+    const resigned: GameState = { ...start, is_over: true, termination: "resignation", result: "0-1" };
+
+    it.each([
+      ["throws", () => Promise.reject(new Error(WRAPPED))],
+      ["returns only text", async () => host.failure(WRAPPED)],
+    ])("shows its own message and the finished game when the app %s", async (_name, fail) => {
+      const board = showBoard();
+      host.server = resigned;
+      host.callServerTool.mockImplementationOnce(fail);
+      await act(() => board.current.play("e2e4"));
+      expect(board.current.notice).toBe("Your move was not played. The board now shows the latest position.");
+      expect(board.current.game?.is_over).toBe(true);
+      expect(console.error).toHaveBeenCalled();
+      expect(host.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it("does not say the move was refused when the game has moved on", async () => {
+      const board = showBoard();
+      host.server = afterMyMove;
+      host.callServerTool.mockRejectedValueOnce(new Error("Timed out"));
+      await act(() => board.current.play("e2e4"));
+      expect(board.current.notice).toBe("The game has changed. The board now shows the latest position.");
+      expect(board.current.game?.history).toEqual(["e4"]);
+    });
+
+    it("says the move is unconfirmed when the position cannot be read either", async () => {
+      const board = showBoard();
+      host.callServerTool.mockRejectedValueOnce(new Error(WRAPPED)).mockRejectedValueOnce(new Error(WRAPPED));
+      await act(() => board.current.play("e2e4"));
+      expect(board.current.notice).toBe("Could not confirm your move.");
+    });
+
+    it("says the game may have expired once polling gives up", async () => {
+      const board = showBoard();
+      host.callServerTool.mockImplementation(() => Promise.reject(new Error(WRAPPED)));
+      await wait(LONGER_THAN_POLLING_LASTS);
+      expect(board.current.stalled).toBe(true);
+      expect(board.current.notice).toContain("It may have expired.");
+    });
   });
 
   it("offers to send again when the host refuses the message, and sends once for two clicks", async () => {

@@ -7,8 +7,8 @@ import { PgnExport } from "./PgnExport";
 describe("PgnExport", () => {
   afterEach(cleanup);
 
-  function show(structuredContent: object) {
-    const callServerTool = vi.fn(async () => ({ content: [], structuredContent }));
+  function show(structuredContent: object, isError = false) {
+    const callServerTool = vi.fn(async () => ({ content: [], structuredContent, isError }));
     render(<PgnExport app={{ callServerTool } as unknown as App} gameId="g1" />);
     return callServerTool;
   }
@@ -21,7 +21,7 @@ describe("PgnExport", () => {
   });
 
   it("shows why the PGN could not be loaded", async () => {
-    show({ game_id: "g1", error: { code: "unknown_game", message: "No game with ID 'g1'." } });
+    show({ error: { code: "unknown_game", message: "No game with ID 'g1'." } }, true);
     expect(await screen.findByText("Could not load the PGN: No game with ID 'g1'.")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
   });

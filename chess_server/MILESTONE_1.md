@@ -36,7 +36,7 @@ Connect an external AI model through an MCP-compatible host and play a standard 
 | --- | --- | --- |
 | `start_game` | No arguments for a standard game | A new game ID and initial state |
 | `get_game` | Game ID | FEN, side to move, legal moves in UCI, move history in SAN, `is_over` boolean, `termination` reason or `null`, and a standard `result` marker |
-| `make_move` | Game ID and a UCI move | Updated state on success. A structured error on rejection, with current legal moves when the game exists. |
+| `make_move` | Game ID and a UCI move | Updated state on success. A failed call (`isError: true`) with an error code and message on rejection. |
 | `resign` | Game ID and the resigning side, `white` or `black` | Final state with `termination: "resignation"` and a win for the other side. `invalid_side` or `game_over` on rejection. |
 
 The `result` marker is `*` while the game is ongoing, `1-0` for a White win, `0-1` for a Black win, or `1/2-1/2` for a draw. Reject malformed or illegal moves, unknown game IDs, and moves after game end. A rejection must leave the board and history intact.
