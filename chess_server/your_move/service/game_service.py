@@ -4,8 +4,10 @@ from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 
 from your_move.model.game import Game
+from your_move.model.game_types import Side
 from your_move.repository.game_repository import GameRepository
 from your_move.repository.stale_game_error import StaleGameError
+from your_move.service.responses import CapturedPieces, GameState, PgnExport
 from your_move.service.too_many_games_error import TooManyGamesError
 from your_move.service.unknown_game_error import UnknownGameError
 
@@ -18,29 +20,27 @@ class GameService:
         self._repository = repository
         self._games_per_minute = games_per_minute
 
-    async def start_game(self, fen: str | None = None) -> dict[str, object]:
+    async def start_game(self, fen: str | None = None) -> GameState:
         game = Game(self._repository.next_id(), fen)
         await self._throttle_new_games()
         await self._repository.create(game)
         return self._game_state(game)
 
-    async def get_game(self, game_id: str) -> dict[str, object]:
+    async def get_game(self, game_id: str) -> GameState:
         return self._game_state(await self._load(game_id))
 
-    async def get_pgn(self, game_id: str) -> dict[str, object]:
+    async def get_pgn(self, game_id: str) -> PgnExport:
         game = await self._load(game_id)
-        return {"game_id": game_id, "pgn": game.get_pgn()}
+        return PgnExport(game_id=game_id, pgn=game.get_pgn())
 
-    async def make_move(self, game_id: str, uci: str, moves_seen: int | None = None) -> dict[str, object]:
+    async def make_move(self, game_id: str, uci: str, moves_seen: int | None = None) -> GameState:
         """Play a move, unless moves_seen is given and differs from the number of moves played so far."""
         return await self._apply(game_id, lambda game: game.make_move(uci), moves_seen)
 
-    async def resign(self, game_id: str, side: str) -> dict[str, object]:
+    async def resign(self, game_id: str, side: Side) -> GameState:
         return await self._apply(game_id, lambda game: game.resign(side))
 
-    async def _apply(
-        self, game_id: str, action: Callable[[Game], None], moves_seen: int | None = None
-    ) -> dict[str, object]:
+    async def _apply(self, game_id: str, action: Callable[[Game], None], moves_seen: int | None = None) -> GameState:
         game = await self._load(game_id)
         if moves_seen is not None and moves_seen != game.count_moves():
             raise StaleGameError
@@ -61,18 +61,18 @@ class GameService:
             raise TooManyGamesError
 
     @staticmethod
-    def _game_state(game: Game) -> dict[str, object]:
-        return {
-            "game_id": game.game_id,
-            "fen": game.get_fen(),
-            "initial_fen": game.get_initial_fen(),
-            "custom_start": game.has_custom_start(),
-            "side_to_move": game.get_turn(),
-            "legal_moves": game.get_legal_moves(),
-            "history": game.get_history(),
-            "captured": game.get_captured(),
-            "material": game.get_material(),
-            "is_over": game.is_over(),
-            "termination": game.get_termination(),
-            "result": game.get_result(),
-        }
+    def _game_state(game: Game) -> GameState:
+        return GameState(
+            game_id=game.game_id,
+            fen=game.get_fen(),
+            initial_fen=game.get_initial_fen(),
+            custom_start=game.has_custom_start(),
+            side_to_move=game.get_turn(),
+            legal_moves=game.get_legal_moves(),
+            history=game.get_history(),
+            captured=CapturedPieces(**game.get_captured()),
+            material=game.get_material(),
+            is_over=game.is_over(),
+            termination=game.get_termination(),
+            result=game.get_result(),
+        )

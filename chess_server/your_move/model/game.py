@@ -7,10 +7,20 @@ import chess.pgn
 
 from your_move.model.game_error import GameOverError, InvalidFenError, InvalidMoveError, InvalidSideError
 from your_move.model.game_record import GameRecord
+from your_move.model.game_types import GameResult, Side
 
 
 class Game:
     """A single chess game, independent of MCP and model providers."""
+
+    _PIECE_VALUES: dict[chess.PieceType, int] = {
+        chess.PAWN: 1,
+        chess.KNIGHT: 3,
+        chess.BISHOP: 3,
+        chess.ROOK: 5,
+        chess.QUEEN: 9,
+        chess.KING: 0,  # Never traded.
+    }
 
     def __init__(self, game_id: str, fen: str | None = None) -> None:
         """Start from the standard position, or from a FEN, raising InvalidFenError if it is malformed or illegal."""
@@ -73,7 +83,7 @@ class Game:
         outcome = self._outcome()
         return outcome.termination.name.lower() if outcome is not None else None
 
-    def get_result(self) -> str:
+    def get_result(self) -> GameResult:
         """Return the standard game result marker, including '*' while ongoing."""
         if self._resigned is not None:
             return "0-1" if self._resigned == chess.WHITE else "1-0"
@@ -89,7 +99,7 @@ class Game:
             return chess.Outcome(chess.Termination.FIFTY_MOVES, None)
         return outcome
 
-    def get_turn(self) -> str:
+    def get_turn(self) -> Side:
         """Return the color of the side to move."""
         return "white" if self._board.turn == chess.WHITE else "black"
 
@@ -118,7 +128,7 @@ class Game:
             replay_board.push(move)
         return history
 
-    def get_captured(self) -> dict[str, list[str]]:
+    def get_captured(self) -> dict[Side, list[str]]:
         """Return the pieces each side has captured, as FEN letters."""
         self._captures.sort(key=lambda piece: piece.piece_type, reverse=True)
         return {
@@ -129,24 +139,9 @@ class Game:
     def get_material(self) -> int:
         """Return White's lead in points, negative when Black leads. Counts the board, so promotions are included."""
         pieces = self._board.piece_map().values()
-        white = sum(self._piece_value(p) for p in pieces if p.color == chess.WHITE)
-        black = sum(self._piece_value(p) for p in pieces if p.color == chess.BLACK)
+        white = sum(self._PIECE_VALUES[p.piece_type] for p in pieces if p.color == chess.WHITE)
+        black = sum(self._PIECE_VALUES[p.piece_type] for p in pieces if p.color == chess.BLACK)
         return white - black
-
-    @staticmethod
-    def _piece_value(piece: chess.Piece) -> int:
-        """Return the piece's usual value. The king has none, because it is never traded."""
-        match piece.piece_type:
-            case chess.PAWN:
-                return 1
-            case chess.KNIGHT | chess.BISHOP:
-                return 3
-            case chess.ROOK:
-                return 5
-            case chess.QUEEN:
-                return 9
-            case _:
-                return 0
 
     def get_pgn(self) -> str:
         """Return the game as PGN, with its start date, result, and the reason it ended as a closing comment."""
@@ -193,7 +188,7 @@ class Game:
             return chess.Piece(chess.PAWN, not self._board.turn)
         return self._board.piece_at(move.to_square)
 
-    def resign(self, side: str) -> None:
+    def resign(self, side: Side) -> None:
         """End the game with a win for the other side, or raise GameOverError or InvalidSideError."""
         if self.is_over():
             raise GameOverError("Cannot resign after the game is over.")
