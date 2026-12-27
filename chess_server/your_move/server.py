@@ -47,6 +47,8 @@ async def start_game(fen: str = "") -> GameState:
     """Start a chess game and return its ID and initial state.
 
     Leave fen empty for the standard starting position, or pass a FEN to start from that position.
+
+    To play in the chat, call show_board next with the game_id and the user's side.
     """
     return await game_service.start_game(fen or None)
 
